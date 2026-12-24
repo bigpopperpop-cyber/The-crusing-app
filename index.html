@@ -3263,8 +3263,13 @@
         openModal({
           title: 'Import Backup (Merge or Replace)',
           bodyHtml: `
-            <p class="card-subtitle mb-2">Paste a multi-cruise backup, a single-cruise share file, or a legacy Vercel backup:</p>
-            <textarea class="textarea" id="import-json-ta" style="min-height:190px; font-family:monospace; font-size:0.77rem;" placeholder='{"version":3,"cruises":[...]}'>${escapeHtml(prefillJson || '')}</textarea>
+            <p class="card-subtitle mb-2">Choose a backup file or paste backup text below:</p>
+            <div class="btn-row mb-2" style="align-items:center;">
+              <input type="file" id="import-modal-file" accept=".json,application/json,text/plain" style="display:none;">
+              <button type="button" class="btn btn-teal btn-sm" id="btn-import-choose-file">Choose .json File</button>
+              <span id="import-file-status" class="badge badge-success" style="display:none;"></span>
+            </div>
+            <textarea class="textarea" id="import-json-ta" style="min-height:175px; font-family:monospace; font-size:0.77rem;" placeholder='{"version":3,"cruises":[...]}'>${escapeHtml(prefillJson || '')}</textarea>
             <div class="mt-3" style="display:flex; flex-direction:column; gap:8px;">
               <label class="check-row" style="padding:10px;">
                 <input type="radio" name="imp-mode" value="merge" checked style="width:18px; height:18px; accent-color:var(--accent);">
@@ -3282,6 +3287,36 @@
             <button type="button" class="btn btn-primary" id="btn-imp-apply">Apply Import</button>
           `,
           onOpen: () => {
+            const modalFileInp = document.getElementById('import-modal-file');
+            const chooseFileBtn = document.getElementById('btn-import-choose-file');
+            const fileStatus = document.getElementById('import-file-status');
+            if (chooseFileBtn && modalFileInp) {
+              chooseFileBtn.addEventListener('click', () => modalFileInp.click());
+              modalFileInp.addEventListener('change', (e) => {
+                const file = e.target.files && e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = () => {
+                  const ta = document.getElementById('import-json-ta');
+                  if (ta) ta.value = String(reader.result || '');
+                  const errEl = document.getElementById('import-err');
+                  if (errEl) errEl.style.display = 'none';
+                  if (fileStatus) {
+                    fileStatus.textContent = `Loaded: ${file.name}`;
+                    fileStatus.style.display = 'inline-flex';
+                  }
+                };
+                reader.onerror = () => {
+                  const errEl = document.getElementById('import-err');
+                  if (errEl) {
+                    errEl.textContent = 'Could not read that file. Please try again or paste the backup text.';
+                    errEl.style.display = 'block';
+                  }
+                };
+                reader.readAsText(file);
+                e.target.value = '';
+              });
+            }
             document.getElementById('btn-imp-cancel').addEventListener('click', closeModal);
             document.getElementById('btn-imp-apply').addEventListener('click', () => {
               const raw = document.getElementById('import-json-ta').value.trim();
@@ -3367,7 +3402,7 @@
               <p class="card-subtitle mb-3">Select a <code>.json</code> file shared via AirDrop, iMessage, Mail, or Files — you'll choose <strong>Merge</strong> or <strong>Replace</strong> before anything changes.</p>
               <label class="field">
                 <span style="font-size:0.78rem; font-weight:700; color:var(--text-secondary);">Choose JSON backup file:</span>
-                <input type="file" id="input-import-file" accept=".json,application/json" class="input" style="padding:7px;">
+                <input type="file" id="input-import-file" accept=".json,application/json,text/plain" class="input" style="padding:7px;">
               </label>
               <div class="btn-row mt-3">
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-export-json-file">Download Full JSON</button>
