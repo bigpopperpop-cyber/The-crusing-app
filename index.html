@@ -1,0 +1,3547 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Cruise Organizer">
+  <meta name="theme-color" content="#0B4F78" id="meta-theme-color">
+  <title>Cruise Organizer — Multi-Trip v2</title>
+  <style>
+    :root {
+      --bg: #F2F6FB;
+      --surface: #FFFFFF;
+      --surface-alt: #ECF2F8;
+      --surface-hover: #E3ECF5;
+      --primary: #0B4F78;
+      --primary-strong: #083B5A;
+      --primary-soft: #E0F0F9;
+      --teal: #0E9AA7;
+      --teal-soft: #E0F7F8;
+      --amber: #C26A03;
+      --amber-soft: #FEF3DC;
+      --success: #0F766E;
+      --success-soft: #DCFCE7;
+      --success-text: #065F46;
+      --danger: #C81E1E;
+      --danger-soft: #FEE2E2;
+      --danger-text: #991B1B;
+      --text: #0F172A;
+      --text-secondary: #334155;
+      --text-muted: #526277;
+      --border: #D5E0EC;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 10px 26px rgba(11, 79, 120, 0.11);
+      --shadow-lg: 0 22px 54px rgba(15, 23, 42, 0.24);
+      --radius-sm: 10px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --nav-height: 66px;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-top: env(safe-area-inset-top, 0px);
+
+      /* Dynamic active-cruise accent (updated by JS per cruise) */
+      --accent: #0B4F78;
+      --accent-soft: #E0F0F9;
+      --hero-grad: linear-gradient(135deg, #08334E 0%, #0B4F78 52%, #0E8A96 100%);
+    }
+
+    [data-theme="dark"] {
+      --bg: #0A111F;
+      --surface: #121D30;
+      --surface-alt: #1A2842;
+      --surface-hover: #223352;
+      --primary: #38BDF8;
+      --primary-strong: #0EA5E9;
+      --primary-soft: rgba(56, 189, 248, 0.15);
+      --teal: #2DD4BF;
+      --teal-soft: rgba(45, 212, 191, 0.14);
+      --amber: #FBBF24;
+      --amber-soft: rgba(251, 191, 36, 0.14);
+      --success: #34D399;
+      --success-soft: rgba(52, 211, 153, 0.14);
+      --success-text: #6EE7B7;
+      --danger: #F87171;
+      --danger-soft: rgba(248, 113, 113, 0.16);
+      --danger-text: #FCA5A5;
+      --text: #F1F5F9;
+      --text-secondary: #CBD5E1;
+      --text-muted: #94A3B8;
+      --border: #253552;
+      --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.28);
+      --shadow-md: 0 12px 30px rgba(0, 0, 0, 0.38);
+      --shadow-lg: 0 26px 64px rgba(0, 0, 0, 0.58);
+      --accent: #38BDF8;
+      --accent-soft: rgba(56, 189, 248, 0.16);
+      --hero-grad: linear-gradient(135deg, #092238 0%, #0E3F63 55%, #0D6E78 100%);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html {
+      font-size: 16px;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      padding-top: var(--safe-top);
+      padding-bottom: calc(var(--nav-height) + var(--safe-bottom) + 18px);
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    @media (min-width: 860px) {
+      body { padding-bottom: 44px; }
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    button { cursor: pointer; }
+    a { color: var(--primary); }
+
+    /* Header */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .header-inner {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 9px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      cursor: pointer;
+      border: none;
+      background: none;
+      padding: 0;
+      text-align: left;
+      flex-shrink: 0;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--hero-grad);
+      color: #FFFFFF;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .brand-title {
+      font-size: 0.94rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      line-height: 1.15;
+      white-space: nowrap;
+      display: block;
+    }
+
+    .brand-sub {
+      font-size: 0.69rem;
+      color: var(--text-muted);
+      font-weight: 700;
+      white-space: nowrap;
+      display: block;
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .switcher-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0 6px 0 9px;
+      min-width: 0;
+      max-width: 240px;
+    }
+
+    .accent-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      flex-shrink: 0;
+      background: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+
+    .cruise-switcher {
+      appearance: none;
+      -webkit-appearance: none;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      padding: 8px 22px 8px 2px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      max-width: 195px;
+      min-width: 80px;
+      text-overflow: ellipsis;
+      overflow: hidden;
+      white-space: nowrap;
+      cursor: pointer;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 4px center;
+    }
+
+    .cruise-switcher:focus { outline: none; }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    .icon-btn:hover { background: var(--surface-hover); }
+    .icon-btn:active { transform: scale(0.95); }
+
+    @media (max-width: 560px) {
+      .brand-sub { display: none; }
+      .brand-title { font-size: 0.84rem; }
+      .switcher-pill { max-width: 148px; padding-left: 7px; }
+      .cruise-switcher { max-width: 120px; font-size: 0.76rem; padding-right: 18px; }
+      .icon-btn { width: 34px; height: 34px; }
+    }
+
+    @media (max-width: 360px) {
+      .brand-text { display: none; }
+      .switcher-pill { max-width: 165px; }
+      .cruise-switcher { max-width: 138px; }
+    }
+
+    /* Active Cruise Context Ribbon */
+    .context-strip {
+      background: var(--accent-soft);
+      border-top: 1px solid var(--border);
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text);
+      padding: 5px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      text-align: center;
+    }
+
+    .context-strip .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-size: 0.71rem;
+      font-weight: 800;
+    }
+
+    /* Desktop Top Tabs */
+    .desktop-nav {
+      display: none;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+    }
+
+    @media (min-width: 860px) {
+      .desktop-nav { display: block; }
+    }
+
+    .desktop-nav-inner {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 0 14px;
+      display: flex;
+      gap: 2px;
+      overflow-x: auto;
+    }
+
+    .nav-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 11px 13px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-bottom: 2.5px solid transparent;
+      white-space: nowrap;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .nav-tab:hover { color: var(--text); }
+    .nav-tab.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+
+    /* Mobile Bottom Navigation */
+    .mobile-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 60;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      padding: 5px 3px calc(5px + var(--safe-bottom));
+      box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.08);
+    }
+
+    @media (min-width: 860px) {
+      .mobile-nav { display: none; }
+    }
+
+    .m-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-height: 46px;
+      padding: 4px 2px;
+      border-radius: 10px;
+      font-size: 0.64rem;
+      font-weight: 700;
+      min-width: 0;
+      transition: color 0.15s ease, background 0.15s ease;
+    }
+
+    .m-tab.active {
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    /* Main Container */
+    .main-container {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 14px 12px 28px;
+    }
+
+    @media (min-width: 640px) {
+      .main-container { padding: 20px 20px 36px; }
+    }
+
+    .view-section { display: none; animation: fadeUp 0.16s ease; }
+    .view-section.active { display: block; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Cards & Grids */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+      min-width: 0;
+    }
+
+    @media (min-width: 640px) {
+      .card { padding: 18px; }
+    }
+
+    .card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 13px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 1.03rem;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+      color: var(--text);
+    }
+
+    .card-subtitle {
+      margin: 2px 0 0;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr; gap: 13px; }
+    @media (min-width: 780px) { .grid-2 { grid-template-columns: repeat(2, 1fr); } }
+
+    .grid-3 { display: grid; grid-template-columns: 1fr; gap: 13px; }
+    @media (min-width: 680px) { .grid-3 { grid-template-columns: repeat(2, 1fr); } }
+    @media (min-width: 1040px) { .grid-3 { grid-template-columns: repeat(3, 1fr); } }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 9px;
+      margin-bottom: 13px;
+    }
+    @media (min-width: 780px) {
+      .kpi-grid { grid-template-columns: repeat(4, 1fr); gap: 13px; }
+    }
+
+    .kpi-grid-5 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 9px;
+      margin-bottom: 13px;
+    }
+    @media (min-width: 920px) {
+      .kpi-grid-5 { grid-template-columns: repeat(5, 1fr); gap: 11px; }
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 13px;
+      box-shadow: var(--shadow-sm);
+      min-width: 0;
+    }
+
+    .kpi-label {
+      font-size: 0.69rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .kpi-value {
+      font-size: 1.22rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+      word-break: break-word;
+    }
+
+    .kpi-note {
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+      margin-top: 3px;
+      font-weight: 600;
+    }
+
+    .stack { display: flex; flex-direction: column; gap: 12px; }
+
+    /* Hero Banner */
+    .hero {
+      background: var(--hero-grad);
+      color: #FFFFFF;
+      border-radius: var(--radius-lg);
+      padding: 18px 16px;
+      box-shadow: var(--shadow-md);
+      margin-bottom: 14px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      right: -50px;
+      bottom: -50px;
+      width: 210px;
+      height: 210px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.06);
+      pointer-events: none;
+    }
+
+    @media (min-width: 740px) {
+      .hero {
+        padding: 24px 26px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 22px;
+      }
+    }
+
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      background: rgba(255, 255, 255, 0.17);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.73rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .hero-title {
+      margin: 0;
+      font-size: 1.42rem;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.2;
+    }
+
+    @media (min-width: 740px) { .hero-title { font-size: 1.85rem; } }
+
+    .hero-meta {
+      margin: 6px 0 0;
+      font-size: 0.86rem;
+      color: rgba(255, 255, 255, 0.92);
+      font-weight: 500;
+    }
+
+    .countdown-wrap { margin-top: 14px; flex-shrink: 0; }
+    @media (min-width: 740px) { .countdown-wrap { margin-top: 0; } }
+
+    .countdown-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(58px, 76px));
+      gap: 8px;
+    }
+
+    @media (max-width: 360px) {
+      .countdown-grid {
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+      }
+    }
+
+    .cd-box {
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.30);
+      border-radius: 12px;
+      padding: 9px 4px;
+      text-align: center;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+
+    .cd-num {
+      display: block;
+      font-size: 1.38rem;
+      font-weight: 900;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      color: #FFFFFF;
+    }
+
+    .cd-lbl {
+      display: block;
+      margin-top: 4px;
+      font-size: 0.62rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.88);
+    }
+
+    .cd-banner-done {
+      background: rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.32);
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-weight: 800;
+      font-size: 0.96rem;
+      text-align: center;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      padding: 9px 14px;
+      min-height: 38px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      line-height: 1.2;
+      transition: background 0.15s ease, transform 0.1s ease, border-color 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-sm { padding: 6px 10px; min-height: 32px; font-size: 0.77rem; border-radius: 8px; }
+
+    .btn-primary { background: var(--accent); color: #FFFFFF; }
+    [data-theme="dark"] .btn-primary { color: #0A111F; }
+    .btn-primary:hover { filter: brightness(0.93); }
+
+    .btn-secondary { background: var(--surface-alt); border-color: var(--border); color: var(--text); }
+    .btn-secondary:hover { background: var(--surface-hover); }
+
+    .btn-teal { background: var(--teal); color: #FFFFFF; }
+    [data-theme="dark"] .btn-teal { color: #0A111F; }
+
+    .btn-danger { background: var(--danger-soft); color: var(--danger-text); }
+    .btn-danger-solid { background: var(--danger); color: #FFFFFF; }
+
+    .btn-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+
+    /* Progress Bars */
+    .progress-wrap { width: 100%; }
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.79rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      margin-bottom: 5px;
+      font-variant-numeric: tabular-nums;
+      flex-wrap: wrap;
+    }
+    .progress-track {
+      width: 100%;
+      height: 11px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent) 0%, var(--teal) 100%);
+      transition: width 0.3s ease;
+    }
+    .progress-fill.green { background: linear-gradient(90deg, #059669 0%, #10B981 100%); }
+    .progress-fill.amber { background: linear-gradient(90deg, #D97706 0%, #F59E0B 100%); }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.71rem;
+      font-weight: 700;
+      background: var(--surface-alt);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .badge-accent { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+    .badge-teal { background: var(--teal-soft); color: var(--teal); border-color: transparent; }
+    .badge-amber { background: var(--amber-soft); color: var(--amber); border-color: transparent; }
+    .badge-success { background: var(--success-soft); color: var(--success-text); border-color: transparent; }
+    .badge-danger { background: var(--danger-soft); color: var(--danger-text); border-color: transparent; }
+
+    /* Notices */
+    .notice-box {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 11px 13px;
+      border-radius: var(--radius-sm);
+      background: var(--primary-soft);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 0.81rem;
+      line-height: 1.45;
+    }
+    .notice-box.amber { background: var(--amber-soft); }
+    .notice-box.green { background: var(--success-soft); }
+    .notice-box svg { flex-shrink: 0; margin-top: 2px; color: var(--primary); }
+    .notice-box.amber svg { color: var(--amber); }
+
+    /* Forms */
+    .form-grid { display: grid; grid-template-columns: 1fr; gap: 11px; }
+    @media (min-width: 540px) { .form-grid-2 { grid-template-columns: repeat(2, 1fr); } }
+    @media (min-width: 540px) { .form-grid-3 { grid-template-columns: repeat(3, 1fr); } }
+
+    .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .field label { font-size: 0.77rem; font-weight: 700; color: var(--text-secondary); }
+    .input, .select, .textarea {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 9px 11px;
+      color: var(--text);
+      font-size: 0.9rem;
+      min-height: 40px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .input:focus, .select:focus, .textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+    .textarea { min-height: 84px; resize: vertical; }
+    .field-hint { font-size: 0.72rem; color: var(--text-muted); }
+
+    /* Color Accent Picker */
+    .color-picker-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .color-swatch {
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      border: 3px solid transparent;
+      padding: 0;
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+    .color-swatch.selected {
+      border-color: var(--text);
+      transform: scale(1.1);
+    }
+
+    /* Item Rows */
+    .item-list { display: flex; flex-direction: column; gap: 9px; }
+    .item-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      transition: border-color 0.15s ease;
+    }
+    .item-row:hover { border-color: var(--accent); }
+    .item-row.checked { background: var(--surface-alt); opacity: 0.86; }
+    .item-main { min-width: 0; flex: 1; }
+    .item-title { margin: 0; font-weight: 700; font-size: 0.93rem; color: var(--text); word-break: break-word; }
+    .item-title.strike { text-decoration: line-through; color: var(--text-muted); }
+    .item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 5px; font-size: 0.77rem; color: var(--text-muted); }
+    .item-right { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex-shrink: 0; }
+    .item-amount { font-size: 0.98rem; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+    /* Port Day Cards */
+    .port-card {
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: var(--radius-sm);
+      padding: 13px;
+      background: var(--surface);
+    }
+    .port-card.sea { border-left-color: var(--teal); }
+    .port-card.embark, .port-card.debark { border-left-color: var(--amber); }
+
+    /* Checkboxes */
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      cursor: pointer;
+      min-height: 44px;
+    }
+    .check-row:hover { background: var(--surface-alt); }
+    .check-row input[type="checkbox"] {
+      width: 19px;
+      height: 19px;
+      accent-color: var(--accent);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .check-label { flex: 1; min-width: 0; font-size: 0.87rem; font-weight: 600; color: var(--text); word-break: break-word; }
+    .check-label.done { text-decoration: line-through; color: var(--text-muted); }
+
+    /* Filter Chips */
+    .filter-bar { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text-secondary);
+      border-radius: 999px;
+      padding: 6px 12px;
+      min-height: 32px;
+      font-size: 0.77rem;
+      font-weight: 700;
+      white-space: nowrap;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .chip.active { background: var(--accent); color: #FFFFFF; border-color: var(--accent); }
+    [data-theme="dark"] .chip.active { color: #0A111F; }
+
+    /* Trip Cards */
+    .trip-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-top: 5px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+    .trip-card.is-active { box-shadow: var(--shadow-md); }
+    .trip-card.is-archived { opacity: 0.86; }
+    .trip-card-add {
+      border: 2px dashed var(--border);
+      border-top: 2px dashed var(--border);
+      background: var(--surface-alt);
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      min-height: 220px;
+      cursor: pointer;
+    }
+    .trip-card-add:hover { border-color: var(--accent); background: var(--accent-soft); }
+
+    /* SVG Charts */
+    .chart-box { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+    @media (min-width: 560px) { .chart-box-row { flex-direction: row; align-items: center; } }
+    .chart-legend { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+    .legend-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.81rem; }
+    .legend-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
+    .legend-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+
+    /* Helper Chat */
+    .helper-chat {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      max-height: 280px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .msg { padding: 9px 12px; border-radius: 12px; font-size: 0.85rem; line-height: 1.46; max-width: 92%; word-break: break-word; }
+    .msg-bot { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); color: var(--text); }
+    .msg-user { align-self: flex-end; background: var(--accent); color: #FFFFFF; }
+    [data-theme="dark"] .msg-user { color: #0A111F; }
+    .helper-input-row { display: flex; gap: 8px; margin-top: 10px; }
+
+    /* Empty State */
+    .empty-state {
+      text-align: center;
+      padding: 24px 12px;
+      color: var(--text-muted);
+      background: var(--surface-alt);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 0.86rem;
+    }
+
+    /* Full Viewport Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      background: rgba(8, 15, 28, 0.58);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      z-index: 1000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      overflow-y: auto;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-dialog {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      width: 100%;
+      max-width: 540px;
+      max-height: calc(100dvh - 28px);
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+      animation: modalIn 0.16s ease;
+    }
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.96) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-header { padding: 15px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .modal-title { margin: 0; font-size: 1.04rem; font-weight: 800; }
+    .modal-body { padding: 16px 18px; overflow-y: auto; flex: 1; }
+    .modal-footer { padding: 11px 18px; border-top: 1px solid var(--border); background: var(--surface-alt); display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+    /* Toast */
+    .toast-container { position: fixed; top: 76px; right: 12px; z-index: 1200; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+    .toast { background: var(--text); color: var(--surface); padding: 10px 14px; border-radius: 10px; font-size: 0.83rem; font-weight: 700; box-shadow: var(--shadow-md); pointer-events: auto; max-width: 300px; }
+    .toast.success { background: #065F46; color: #FFFFFF; }
+    .toast.error { background: #991B1B; color: #FFFFFF; }
+
+    /* Mobile Sheet Menu */
+    .sheet-menu { display: grid; grid-template-columns: 1fr; gap: 9px; }
+    .sheet-option { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-alt); text-align: left; width: 100%; }
+
+    /* Utility */
+    .tabular { font-variant-numeric: tabular-nums; }
+    .text-muted { color: var(--text-muted); }
+    .text-success { color: var(--success-text); }
+    .text-danger { color: var(--danger-text); }
+    .fw-bold { font-weight: 700; }
+    .mt-2 { margin-top: 8px; }
+    .mt-3 { margin-top: 12px; }
+    .mb-2 { margin-bottom: 8px; }
+    .mb-3 { margin-bottom: 12px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+
+    /* Print Summary */
+    @media print {
+      .app-header, .mobile-nav, .desktop-nav, .btn, .filter-bar, .no-print, .toast-container, .modal-backdrop { display: none !important; }
+      body { background: #FFFFFF !important; color: #000000 !important; padding: 0 !important; }
+      .card, .kpi-card, .hero, .port-card { box-shadow: none !important; border: 1px solid #CCCCCC !important; break-inside: avoid; }
+      .hero { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Header -->
+  <header class="app-header">
+    <div class="header-inner">
+      <button class="brand" id="btn-brand-home" type="button" aria-label="Go to All Cruises overview">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2v4"></path>
+            <path d="M5 10l7-4 7 4"></path>
+            <path d="M3 16c2 2 4 3 9 3s7-1 9-3l-2-5H5l-2 5z"></path>
+            <path d="M2 20c2 1 4 1 6 0s4-1 6 0 4 1 6 0"></path>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-title">Cruise Organizer</span>
+          <span class="brand-sub">Multi-Trip v2</span>
+        </span>
+      </button>
+
+      <div class="header-controls">
+        <div class="switcher-pill" title="Switch active cruise">
+          <span class="accent-dot" id="header-accent-dot"></span>
+          <label for="cruise-switcher" class="sr-only">Active Cruise</label>
+          <select id="cruise-switcher" class="cruise-switcher"></select>
+        </div>
+        <button class="icon-btn" id="btn-add-cruise-top" type="button" title="Add New Cruise" aria-label="Add New Cruise">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+        </button>
+        <button class="icon-btn" id="btn-theme-toggle" type="button" title="Toggle Light / Dark Mode" aria-label="Toggle Light or Dark Mode">
+          <svg id="theme-icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="display:none;"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+          <svg id="theme-icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Unmistakable Active Cruise Ribbon -->
+    <div class="context-strip" id="active-context-strip" aria-live="polite"></div>
+
+    <!-- Desktop Tabs -->
+    <nav class="desktop-nav" aria-label="Primary navigation">
+      <div class="desktop-nav-inner">
+        <button class="nav-tab" data-tab="trips" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect></svg>
+          All Trips
+        </button>
+        <button class="nav-tab active" data-tab="dashboard" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+          Dashboard
+        </button>
+        <button class="nav-tab" data-tab="budget" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+          Goal Planner
+        </button>
+        <button class="nav-tab" data-tab="funds" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+          Funds &amp; Cash
+        </button>
+        <button class="nav-tab" data-tab="packing" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+          Packing List
+        </button>
+        <button class="nav-tab" data-tab="extras" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+          Ports, Vault &amp; Helper
+        </button>
+        <button class="nav-tab" data-tab="data" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>
+          Sync &amp; Data
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="main-container">
+    <section id="view-trips" class="view-section" aria-label="All Cruises Overview"></section>
+    <section id="view-dashboard" class="view-section active" aria-label="Active Cruise Dashboard"></section>
+    <section id="view-budget" class="view-section" aria-label="Trip Goal Planner"></section>
+    <section id="view-funds" class="view-section" aria-label="Funds and Cash"></section>
+    <section id="view-packing" class="view-section" aria-label="Packing List"></section>
+    <section id="view-extras" class="view-section" aria-label="Ports, Milestones, Vault and Helper"></section>
+    <section id="view-data" class="view-section" aria-label="Sync and Data"></section>
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="mobile-nav" aria-label="Mobile navigation">
+    <button class="m-tab" data-tab="trips" type="button">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect></svg>
+      Trips
+    </button>
+    <button class="m-tab active" data-tab="dashboard" type="button">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+      Home
+    </button>
+    <button class="m-tab" data-tab="budget" type="button">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+      Budget
+    </button>
+    <button class="m-tab" data-tab="funds" type="button">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+      Funds
+    </button>
+    <button class="m-tab" data-tab="packing" type="button">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+      Pack
+    </button>
+    <button class="m-tab" data-tab="more" id="btn-mobile-more" type="button">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="5" cy="12" r="1.5"></circle><circle cx="12" cy="12" r="1.5"></circle><circle cx="19" cy="12" r="1.5"></circle></svg>
+      More
+    </button>
+  </nav>
+
+  <!-- Modal -->
+  <div class="modal-backdrop" id="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-title">Modal</h2>
+        <button class="icon-btn" id="btn-modal-close" type="button" aria-label="Close modal">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+      <div class="modal-footer" id="modal-footer"></div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'cruise_organizer_multi_v2';
+      const THEME_KEY = 'cruise_organizer_theme_v2';
+
+      const BUDGET_CATEGORIES = ['Fare', 'Taxes & Fees', 'Excursions', 'Onboard', 'Pre-Cruise', 'Protection', 'Flights', 'Tips & Other'];
+      const PACKING_CATEGORIES = ['Documents', 'Clothing', 'Formal & Theme Nights', 'Medical/Personal', 'Electronics', 'Cabin Hacks'];
+      const GC_STATUSES = ['Active', 'Partially Used', 'Empty', 'Hold'];
+      const EXCURSION_STATUSES = ['None', 'Planned', 'Booked', 'Paid'];
+      const STOP_TYPES = [
+        { value: 'embark', label: 'Embarkation' },
+        { value: 'port', label: 'Port Day' },
+        { value: 'sea', label: 'Fun Day at Sea' },
+        { value: 'debark', label: 'Debarkation' }
+      ];
+      const CHART_COLORS = ['#0B4F78', '#0E9AA7', '#D97706', '#059669', '#6366F1', '#E11D48', '#8B5CF6', '#64748B'];
+
+      const ACCENT_THEMES = {
+        ocean:  { name: 'Ocean Blue', light: '#0B4F78', softLight: '#E0F0F9', dark: '#38BDF8', softDark: 'rgba(56,189,248,0.16)', gradLight: 'linear-gradient(135deg,#08334E 0%,#0B4F78 52%,#0E8A96 100%)', gradDark: 'linear-gradient(135deg,#092238 0%,#0E3F63 55%,#0D6E78 100%)' },
+        coral:  { name: 'Coral Sunset', light: '#C2410C', softLight: '#FFEDD5', dark: '#FB923C', softDark: 'rgba(251,146,60,0.16)', gradLight: 'linear-gradient(135deg,#7C2D12 0%,#C2410C 52%,#E11D48 100%)', gradDark: 'linear-gradient(135deg,#431407 0%,#9A3412 55%,#9F1239 100%)' },
+        teal:   { name: 'Lagoon Teal', light: '#0F766E', softLight: '#CCFBF1', dark: '#2DD4BF', softDark: 'rgba(45,212,191,0.16)', gradLight: 'linear-gradient(135deg,#134E4A 0%,#0F766E 52%,#0284C7 100%)', gradDark: 'linear-gradient(135deg,#042F2E 0%,#115E59 55%,#0369A1 100%)' },
+        indigo: { name: 'Twilight Indigo', light: '#4338CA', softLight: '#E0E7FF', dark: '#818CF8', softDark: 'rgba(129,140,248,0.16)', gradLight: 'linear-gradient(135deg,#1E1B4B 0%,#4338CA 55%,#0B4F78 100%)', gradDark: 'linear-gradient(135deg,#1E1B4B 0%,#3730A3 55%,#0C4A6E 100%)' },
+        amber:  { name: 'Golden Compass', light: '#B45309', softLight: '#FEF3C7', dark: '#FBBF24', softDark: 'rgba(251,191,36,0.16)', gradLight: 'linear-gradient(135deg,#78350F 0%,#B45309 52%,#0F766E 100%)', gradDark: 'linear-gradient(135deg,#451A03 0%,#92400E 55%,#115E59 100%)' },
+        plum:   { name: 'Harbor Plum', light: '#7E22CE', softLight: '#F3E8FF', dark: '#C084FC', softDark: 'rgba(192,132,252,0.16)', gradLight: 'linear-gradient(135deg,#3B0764 0%,#7E22CE 52%,#BE185D 100%)', gradDark: 'linear-gradient(135deg,#2E1065 0%,#6B21A8 55%,#9D174D 100%)' }
+      };
+      const ACCENT_KEYS = Object.keys(ACCENT_THEMES);
+
+      const TROPICAL_5DAY_TEMPLATE = [
+        { text: 'Passports or certified birth certificates + photo ID', category: 'Documents', quick: true },
+        { text: 'Printed boarding passes & luggage tags', category: 'Documents', quick: true },
+        { text: 'Travel insurance confirmation & cruise confirmation', category: 'Documents', quick: false },
+        { text: 'Swimsuits (2–3) & quick-dry cover-up', category: 'Clothing', quick: false },
+        { text: 'Casual daytime outfits & comfy walking shoes', category: 'Clothing', quick: false },
+        { text: 'Flip-flops / pool slides', category: 'Clothing', quick: false },
+        { text: 'Elegant Night outfit + dress shoes', category: 'Formal & Theme Nights', quick: false },
+        { text: 'Theme night / deck party outfit (80s / White / Tropical)', category: 'Formal & Theme Nights', quick: false },
+        { text: 'Reef-safe sunscreen & aloe vera', category: 'Medical/Personal', quick: true },
+        { text: 'Seasickness bands / Dramamine & basic first-aid', category: 'Medical/Personal', quick: false },
+        { text: 'Daily medications in original bottles', category: 'Medical/Personal', quick: true },
+        { text: 'Toiletries & lip balm with SPF', category: 'Medical/Personal', quick: false },
+        { text: 'Phone chargers + portable power bank', category: 'Electronics', quick: true },
+        { text: 'Cruise-approved non-surge power strip (USB hub)', category: 'Electronics', quick: false },
+        { text: 'Heavy-duty magnetic cabin hooks (walls are metal!)', category: 'Cabin Hacks', quick: false },
+        { text: 'Lanyards for Sail & Sign cards', category: 'Cabin Hacks', quick: true },
+        { text: 'Towel clips for windy pool deck chairs', category: 'Cabin Hacks', quick: false },
+        { text: 'Over-the-door organizer or hanging shoe rack', category: 'Cabin Hacks', quick: false }
+      ];
+
+      /* =========================================================
+         Date, Currency, Accent & Safety Helpers (NO UTC bugs!)
+         ========================================================= */
+      function getLocalISODate(date) {
+        const d = date ? new Date(date) : new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+
+      function parseLocalDate(dateStr) {
+        if (!dateStr || typeof dateStr !== 'string') return null;
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
+        if (!m) return null;
+        const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 0, 0, 0, 0);
+        return isNaN(d.getTime()) ? null : d;
+      }
+
+      function shiftLocalDate(dateStr, deltaDays) {
+        const base = parseLocalDate(dateStr);
+        if (!base) return '';
+        const shifted = new Date(base.getFullYear(), base.getMonth(), base.getDate() + deltaDays, 0, 0, 0, 0);
+        return getLocalISODate(shifted);
+      }
+
+      function formatDisplayDate(dateStr) {
+        const d = parseLocalDate(dateStr);
+        if (!d) return 'Not set';
+        return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      }
+
+      function formatCurrency(val) {
+        const num = Number(val);
+        return new Intl.NumberFormat('en-US', {
+          style: 'currency',
+          currency: 'USD',
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        }).format(isNaN(num) || !isFinite(num) ? 0 : num);
+      }
+
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function uid(prefix) {
+        return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+      }
+
+      function sanitizeLast4(val) {
+        return String(val || '').replace(/\D/g, '').slice(-4);
+      }
+
+      function safeNum(val) {
+        const n = parseFloat(val);
+        return isNaN(n) || !isFinite(n) ? 0 : n;
+      }
+
+      function daysBetweenLocal(fromDate, toDateStr) {
+        const target = parseLocalDate(toDateStr);
+        if (!target) return null;
+        const start = new Date(fromDate.getFullYear(), fromDate.getMonth(), fromDate.getDate(), 0, 0, 0, 0);
+        return Math.round((target.getTime() - start.getTime()) / 86400000);
+      }
+
+      function getCountdownParts(sailDateStr, now) {
+        const target = parseLocalDate(sailDateStr);
+        if (!target) return { valid: false, status: 'missing', days: 0, hours: 0, minutes: 0, seconds: 0 };
+        const diffMs = target.getTime() - (now || new Date()).getTime();
+        if (diffMs <= 0) {
+          const dayDiff = daysBetweenLocal(now || new Date(), sailDateStr);
+          if (dayDiff === 0) return { valid: true, status: 'today', days: 0, hours: 0, minutes: 0, seconds: 0 };
+          return { valid: true, status: 'past', days: Math.abs(dayDiff || 0), hours: 0, minutes: 0, seconds: 0 };
+        }
+        const totalSec = Math.floor(diffMs / 1000);
+        return {
+          valid: true,
+          status: 'future',
+          days: Math.floor(totalSec / 86400),
+          hours: Math.floor((totalSec % 86400) / 3600),
+          minutes: Math.floor((totalSec % 3600) / 60),
+          seconds: totalSec % 60
+        };
+      }
+
+      function tripDurationDays(cruise) {
+        const s = parseLocalDate(cruise.sailDate);
+        const r = parseLocalDate(cruise.returnDate);
+        if (!s || !r) return null;
+        const diff = Math.round((r.getTime() - s.getTime()) / 86400000);
+        return diff > 0 ? diff : null;
+      }
+
+      function getAccentMeta(key) {
+        return ACCENT_THEMES[key] || ACCENT_THEMES.ocean;
+      }
+
+      function getAccentHex(key) {
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        const m = getAccentMeta(key);
+        return isDark ? m.dark : m.light;
+      }
+
+      function applyActiveAccent() {
+        const cruise = getActiveCruise();
+        if (!cruise) return;
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        const m = getAccentMeta(cruise.colorAccent);
+        const root = document.documentElement.style;
+        root.setProperty('--accent', isDark ? m.dark : m.light);
+        root.setProperty('--accent-soft', isDark ? m.softDark : m.softLight);
+        root.setProperty('--hero-grad', isDark ? m.gradDark : m.gradLight);
+        const dot = document.getElementById('header-accent-dot');
+        if (dot) dot.style.background = isDark ? m.dark : m.light;
+        const meta = document.getElementById('meta-theme-color');
+        if (meta) meta.setAttribute('content', isDark ? '#0A111F' : m.light);
+      }
+
+      function buildDefaultMilestones(sailDate, finalPaymentDate) {
+        return [
+          { id: uid('ms'), label: 'Passport Check (6+ mo validity rule)', offsetDays: -180, dueDate: sailDate ? shiftLocalDate(sailDate, -180) : '', done: false },
+          { id: uid('ms'), label: 'Final Payment Due (75–90 days prior)', offsetDays: -75, dueDate: finalPaymentDate || (sailDate ? shiftLocalDate(sailDate, -75) : ''), done: false },
+          { id: uid('ms'), label: 'Online Check-In Opens (~14–16 days prior)', offsetDays: -14, dueDate: sailDate ? shiftLocalDate(sailDate, -14) : '', done: false },
+          { id: uid('ms'), label: 'Print Luggage Tags & Boarding Passes (1 wk)', offsetDays: -7, dueDate: sailDate ? shiftLocalDate(sailDate, -7) : '', done: false },
+          { id: uid('ms'), label: 'Embarkation Day!', offsetDays: 0, dueDate: sailDate || '', done: false }
+        ];
+      }
+
+      function defaultDrinkCalc(cruise) {
+        return {
+          packageDaily: 82.95,
+          gratPct: 18,
+          days: tripDurationDays(cruise || {}) || 5,
+          avgCocktails: 4,
+          cocktailPrice: 12.50,
+          avgBeers: 2,
+          beerPrice: 8.50,
+          avgSpecialty: 2,
+          specialtyPrice: 4.50,
+          cruisers: 1
+        };
+      }
+
+      function computeDrinkBreakEven(dc) {
+        const days = Math.max(1, safeNum(dc.days));
+        const cruisers = Math.max(1, safeNum(dc.cruisers));
+        const gratMult = 1 + Math.max(0, safeNum(dc.gratPct)) / 100;
+        const pkgPerPersonDay = safeNum(dc.packageDaily) * gratMult;
+        const pkgTotal = pkgPerPersonDay * days * cruisers;
+
+        const alaCartePerPersonDay = (
+          safeNum(dc.avgCocktails) * safeNum(dc.cocktailPrice) +
+          safeNum(dc.avgBeers) * safeNum(dc.beerPrice) +
+          safeNum(dc.avgSpecialty) * safeNum(dc.specialtyPrice)
+        ) * gratMult;
+        const alaCarteTotal = alaCartePerPersonDay * days * cruisers;
+        const diff = alaCarteTotal - pkgTotal; // >0 means package saves money
+        const breakEvenCocktails = safeNum(dc.cocktailPrice) > 0
+          ? Math.ceil(safeNum(dc.packageDaily) / safeNum(dc.cocktailPrice))
+          : 0;
+        return { pkgPerPersonDay, pkgTotal, alaCartePerPersonDay, alaCarteTotal, diff, breakEvenCocktails };
+      }
+
+      function getGiftCardSavings(gc) {
+        const orig = safeNum(gc.originalValue);
+        const paid = safeNum(gc.purchasePrice);
+        if (paid <= 0 || orig <= paid) return 0;
+        return orig - paid;
+      }
+
+      /* =========================================================
+         Starter Data (Clean v2 — 1 starter cruise, easy 2nd slot)
+         ========================================================= */
+      function createDefaultState() {
+        const today = getLocalISODate();
+        const c1Id = 'cruise_grad_2028';
+        const c1 = {
+          id: c1Id,
+          name: 'High School Graduation Trip',
+          line: 'Carnival Cruise Line',
+          ship: 'Carnival Breeze',
+          colorAccent: 'ocean',
+          archived: false,
+          sailDate: '2028-07-01',
+          returnDate: '2028-07-06',
+          departurePort: 'Galveston, TX',
+          reservation: 'CCL-2028-GRAD',
+          cabin: 'Pending Assignment',
+          deck: 'TBD',
+          diningTime: 'Your Time Dining (5:15–9:00 PM)',
+          musterStation: 'Assigned on Embarkation',
+          parkingNote: 'Compare Galveston Port vs. off-site shuttle parking',
+          finalPaymentDate: '2028-04-17',
+          notes: 'Celebration sailing for High School Graduation! Book pre-cruise hotel in Galveston and check online check-in 14 days prior.',
+          budgetItems: [
+            { id: 'b1', title: 'Cruise Fare (Balcony Cabin)', category: 'Fare', target: 2400.00, paid: 600.00, dueDate: '2028-04-17', notes: 'Deposit paid; balance due before final payment deadline.' },
+            { id: 'b2', title: 'Taxes, Port Fees & Gratuities', category: 'Taxes & Fees', target: 480.00, paid: 0.00, dueDate: '2028-04-17', notes: 'Auto-gratuities + port charges.' },
+            { id: 'b3', title: 'Shore Excursions', category: 'Excursions', target: 350.00, paid: 0.00, dueDate: '2028-06-01', notes: 'Beach break or Mayan ruins in Cozumel / Progreso.' },
+            { id: 'b4', title: 'Travel Insurance', category: 'Protection', target: 165.00, paid: 165.00, dueDate: '2026-12-30', notes: 'Policy active.' },
+            { id: 'b5', title: 'Onboard Fun & Specialty Dining', category: 'Onboard', target: 300.00, paid: 0.00, dueDate: '2028-06-20', notes: 'Fahrenheit 555 Steakhouse + arcade / photos.' },
+            { id: 'b6', title: 'Hotel & Galveston Parking', category: 'Pre-Cruise', target: 225.00, paid: 0.00, dueDate: '2028-06-15', notes: 'Night-before hotel near the terminal.' }
+          ],
+          packingItems: [
+            { id: 'p1', text: 'Passports & photo IDs', category: 'Documents', packed: false, quick: true },
+            { id: 'p2', text: 'Printed boarding passes & luggage tags', category: 'Documents', packed: false, quick: true },
+            { id: 'p3', text: 'Travel insurance confirmation PDF', category: 'Documents', packed: true, quick: true },
+            { id: 'p4', text: 'Graduation celebration / Elegant Night outfit', category: 'Formal & Theme Nights', packed: false, quick: false },
+            { id: 'p5', text: 'Theme night attire (White / Tropical)', category: 'Formal & Theme Nights', packed: false, quick: false },
+            { id: 'p6', text: 'Swimsuits (2–3) & cover-ups', category: 'Clothing', packed: false, quick: false },
+            { id: 'p7', text: 'Comfortable port walking shoes', category: 'Clothing', packed: false, quick: false },
+            { id: 'p8', text: 'Reef-safe sunscreen & aloe', category: 'Medical/Personal', packed: false, quick: true },
+            { id: 'p9', text: 'Daily medications in original bottles', category: 'Medical/Personal', packed: false, quick: true },
+            { id: 'p10', text: 'Seasickness bands / Dramamine', category: 'Medical/Personal', packed: false, quick: false },
+            { id: 'p11', text: 'Phone chargers & portable power bank', category: 'Electronics', packed: false, quick: true },
+            { id: 'p12', text: 'Non-surge USB power strip', category: 'Electronics', packed: true, quick: false },
+            { id: 'p13', text: 'Magnetic cabin wall hooks', category: 'Cabin Hacks', packed: true, quick: false },
+            { id: 'p14', text: 'Sail & Sign card lanyards', category: 'Cabin Hacks', packed: true, quick: true }
+          ],
+          milestones: buildDefaultMilestones('2028-07-01', '2028-04-17'),
+          itinerary: [
+            { id: 'i1', day: 'Day 1', type: 'embark', port: 'Galveston, TX', times: 'Departs 3:30 PM', allAboard: '2:30 PM', excursionName: '', excursionCost: 0, excursionStatus: 'None', notes: 'Complete e-Muster drill right after boarding; lunch at Guy\'s Burger Joint.' },
+            { id: 'i2', day: 'Day 2', type: 'sea', port: 'Fun Day at Sea', times: 'At Sea', allAboard: '', excursionName: '', excursionCost: 0, excursionStatus: 'None', notes: 'Pool deck, WaterWorks slides & Elegant Night dinner.' },
+            { id: 'i3', day: 'Day 3', type: 'port', port: 'Cozumel, Mexico', times: '8:00 AM – 4:00 PM', allAboard: '3:30 PM', excursionName: 'All-Inclusive Beach Club', excursionCost: 195.00, excursionStatus: 'Planned', notes: 'Book ahead for lower per-person rate.' },
+            { id: 'i4', day: 'Day 4', type: 'port', port: 'Progreso (Yucatán), Mexico', times: '9:00 AM – 5:00 PM', allAboard: '4:30 PM', excursionName: 'Mayan Ruins & Cenote', excursionCost: 155.00, excursionStatus: 'Planned', notes: 'Bring cash for local market tips.' },
+            { id: 'i5', day: 'Day 5', type: 'sea', port: 'Fun Day at Sea', times: 'At Sea', allAboard: '', excursionName: '', excursionCost: 0, excursionStatus: 'None', notes: 'Final sea day, pack suitcases before dinner.' },
+            { id: 'i6', day: 'Day 6', type: 'debark', port: 'Galveston, TX', times: 'Arrives 8:00 AM', allAboard: '', excursionName: '', excursionCost: 0, excursionStatus: 'None', notes: 'Self-assist or zone luggage debarkation.' }
+          ],
+          drinkCalc: defaultDrinkCalc({ sailDate: '2028-07-01', returnDate: '2028-07-06' })
+        };
+
+        return {
+          version: 3,
+          activeCruiseId: c1Id,
+          cruises: [c1],
+          giftCards: [
+            { id: 'gc1', brand: 'Carnival Gift Card', nickname: 'AARP 10% Off Deal', last4: '4821', originalValue: 500.00, purchasePrice: 450.00, balance: 500.00, status: 'Active', cruiseId: c1Id, notes: 'Ready to apply before final payment.' },
+            { id: 'gc2', brand: 'Visa Travel Card', nickname: 'Flexible Shared Card', last4: '9104', originalValue: 250.00, purchasePrice: 250.00, balance: 250.00, status: 'Active', cruiseId: 'shared', notes: 'Unassigned pool for excursions or Debbie\'s next cruise.' }
+          ],
+          cashEntries: [
+            { id: 'ca1', label: 'Graduation Fund Kickoff', amount: 400.00, date: today, cruiseId: c1Id, notes: 'Initial cash savings envelope.' },
+            { id: 'ca2', label: 'Holiday Bonus Set-Aside', amount: 200.00, date: today, cruiseId: 'shared', notes: 'Flexible shared cruise cash pool.' }
+          ],
+          payments: [
+            { id: 'pay1', label: 'Balcony Cabin Deposit', amount: 600.00, method: 'Credit Card', date: today, cruiseId: c1Id, notes: 'Applied to cruise fare.' },
+            { id: 'pay2', label: 'Travel Insurance Policy', amount: 165.00, method: 'Debit Card', date: today, cruiseId: c1Id, notes: 'Full policy paid.' }
+          ]
+        };
+      }
+
+      /* =========================================================
+         State & UI View Filters
+         ========================================================= */
+      let state = loadState();
+      let activeTab = 'dashboard';
+      let tripsFilter = 'upcoming'; // 'upcoming' | 'archived' | 'all'
+      let budgetCategoryFilter = 'All';
+      let packingCategoryFilter = 'All';
+      let packingSearch = '';
+      let fundsScope = 'include_shared'; // 'cruise_only' | 'include_shared' | 'all'
+      let helperChatByCruise = {}; // isolated per cruise ID!
+      let countdownTimer = null;
+
+      function getCruiseChat(cruise) {
+        if (!helperChatByCruise[cruise.id]) {
+          helperChatByCruise[cruise.id] = [
+            {
+              role: 'bot',
+              text: `Ahoy! I'm your 100% offline helper scoped specifically to "${cruise.name}". Ask about budget left, savings pace, packing status, final payment, or Carnival tips — or use the Drink Package Break-Even Estimator below.`
+            }
+          ];
+        }
+        return helperChatByCruise[cruise.id];
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createDefaultState();
+          return normalizeState(JSON.parse(raw));
+        } catch (err) {
+          return createDefaultState();
+        }
+      }
+
+      function saveState() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (err) {}
+      }
+
+      function normalizeCruise(c, idx) {
+        const sailDate = c.sailDate || '';
+        const finalPaymentDate = c.finalPaymentDate || '';
+        const accent = ACCENT_THEMES[c.colorAccent] ? c.colorAccent : ACCENT_KEYS[idx % ACCENT_KEYS.length];
+        return {
+          id: c.id || uid('cruise'),
+          name: String(c.name || 'Untitled Cruise'),
+          line: String(c.line || ''),
+          ship: String(c.ship || ''),
+          colorAccent: accent,
+          archived: Boolean(c.archived),
+          sailDate,
+          returnDate: c.returnDate || '',
+          departurePort: String(c.departurePort || ''),
+          reservation: String(c.reservation || ''),
+          cabin: String(c.cabin || ''),
+          deck: String(c.deck || ''),
+          diningTime: String(c.diningTime || ''),
+          musterStation: String(c.musterStation || ''),
+          parkingNote: String(c.parkingNote || ''),
+          finalPaymentDate,
+          notes: String(c.notes || ''),
+          budgetItems: Array.isArray(c.budgetItems) ? c.budgetItems.map(b => ({
+            id: b.id || uid('b'),
+            title: String(b.title || 'Item'),
+            category: BUDGET_CATEGORIES.includes(b.category) ? b.category : 'Tips & Other',
+            target: Math.max(0, safeNum(b.target)),
+            paid: Math.max(0, safeNum(b.paid)),
+            dueDate: b.dueDate || '',
+            notes: String(b.notes || ''),
+            linkedStopId: b.linkedStopId || ''
+          })) : [],
+          packingItems: Array.isArray(c.packingItems) ? c.packingItems.map(p => ({
+            id: p.id || uid('p'),
+            text: String(p.text || 'Item'),
+            category: PACKING_CATEGORIES.includes(p.category) ? p.category : 'Documents',
+            packed: Boolean(p.packed),
+            quick: Boolean(p.quick)
+          })) : [],
+          milestones: Array.isArray(c.milestones) && c.milestones.length
+            ? c.milestones.map(ms => ({
+                id: ms.id || uid('ms'),
+                label: String(ms.label || 'Milestone'),
+                offsetDays: typeof ms.offsetDays === 'number' ? ms.offsetDays : null,
+                dueDate: ms.dueDate || '',
+                done: Boolean(ms.done)
+              }))
+            : buildDefaultMilestones(sailDate, finalPaymentDate),
+          itinerary: Array.isArray(c.itinerary) ? c.itinerary.map(it => ({
+            id: it.id || uid('it'),
+            day: String(it.day || ''),
+            type: ['embark', 'sea', 'port', 'debark'].includes(it.type) ? it.type : (/sea/i.test(it.port || '') ? 'sea' : 'port'),
+            port: String(it.port || ''),
+            times: String(it.times || ''),
+            allAboard: String(it.allAboard || ''),
+            excursionName: String(it.excursionName || ''),
+            excursionCost: Math.max(0, safeNum(it.excursionCost)),
+            excursionStatus: EXCURSION_STATUSES.includes(it.excursionStatus) ? it.excursionStatus : 'None',
+            notes: String(it.notes || ''),
+            linkedBudgetId: it.linkedBudgetId || ''
+          })) : [],
+          drinkCalc: c.drinkCalc && typeof c.drinkCalc === 'object'
+            ? Object.assign(defaultDrinkCalc(c), c.drinkCalc)
+            : defaultDrinkCalc(c)
+        };
+      }
+
+      function normalizeState(data) {
+        if (!data || typeof data !== 'object') return createDefaultState();
+
+        // Gracefully import legacy single-cruise Vercel JSON format
+        if (!Array.isArray(data.cruises)) {
+          const cid = 'cruise_imported_' + Date.now().toString(36);
+          const legacyCruise = normalizeCruise({
+            id: cid,
+            name: data.tripName || data.name || 'Imported Cruise',
+            line: data.line || 'Carnival Cruise Line',
+            ship: data.ship || 'Carnival Breeze',
+            colorAccent: 'ocean',
+            sailDate: data.sailDate || '2028-07-01',
+            returnDate: data.returnDate || '',
+            departurePort: data.departurePort || '',
+            reservation: data.reservation || '',
+            cabin: data.cabin || '',
+            finalPaymentDate: data.finalPaymentDate || '',
+            notes: data.notes || '',
+            budgetItems: (data.budgetItems || data.goals || data.expenses || []).map((item, i) => ({
+              id: item.id || `imp_b_${i}`,
+              title: item.title || item.name || item.label || 'Budget Item',
+              category: item.category || 'Tips & Other',
+              target: item.target != null ? item.target : item.amount,
+              paid: item.paid,
+              dueDate: item.dueDate || '',
+              notes: item.notes || ''
+            })),
+            packingItems: (data.packingItems || data.packingList || data.checklist || []).map((item, i) => ({
+              id: item.id || `imp_p_${i}`,
+              text: item.text || item.name || item.label || 'Item',
+              category: item.category || 'Documents',
+              packed: Boolean(item.packed != null ? item.packed : item.checked),
+              quick: Boolean(item.quick != null ? item.quick : i < 6)
+            })),
+            itinerary: Array.isArray(data.itinerary) ? data.itinerary : []
+          }, 0);
+
+          const gc = Array.isArray(data.giftCards) ? data.giftCards.map((g, i) => {
+            const orig = safeNum(g.originalValue != null ? g.originalValue : g.balance);
+            return {
+              id: g.id || `imp_gc_${i}`,
+              brand: String(g.brand || g.name || 'Gift Card'),
+              nickname: String(g.nickname || ''),
+              last4: sanitizeLast4(g.last4 || g.number || ''),
+              originalValue: orig,
+              purchasePrice: safeNum(g.purchasePrice != null ? g.purchasePrice : orig),
+              balance: safeNum(g.balance != null ? g.balance : g.amount),
+              status: GC_STATUSES.includes(g.status) ? g.status : 'Active',
+              cruiseId: cid,
+              notes: String(g.notes || 'Imported from single-cruise backup (trimmed to last 4 digits).')
+            };
+          }) : [];
+
+          return {
+            version: 3,
+            activeCruiseId: cid,
+            cruises: [legacyCruise],
+            giftCards: gc,
+            cashEntries: (data.cashEntries || data.cash || []).map((ca, i) => ({
+              id: ca.id || `imp_c_${i}`,
+              label: String(ca.label || ca.note || ca.name || 'Cash Entry'),
+              amount: safeNum(ca.amount),
+              date: ca.date || getLocalISODate(),
+              cruiseId: cid,
+              notes: String(ca.notes || '')
+            })),
+            payments: (data.payments || []).map((p, i) => ({
+              id: p.id || `imp_pay_${i}`,
+              label: String(p.label || p.description || 'Payment'),
+              amount: safeNum(p.amount),
+              method: String(p.method || 'Card'),
+              date: p.date || getLocalISODate(),
+              cruiseId: cid,
+              notes: String(p.notes || '')
+            }))
+          };
+        }
+
+        const cruises = data.cruises.length
+          ? data.cruises.map((c, idx) => normalizeCruise(c, idx))
+          : createDefaultState().cruises;
+        const activeCruiseId = cruises.some(c => c.id === data.activeCruiseId)
+          ? data.activeCruiseId
+          : cruises[0].id;
+
+        const giftCards = Array.isArray(data.giftCards) ? data.giftCards.map(g => {
+          const orig = Math.max(0, safeNum(g.originalValue));
+          const pp = g.purchasePrice != null && g.purchasePrice !== '' ? Math.max(0, safeNum(g.purchasePrice)) : orig;
+          return {
+            id: g.id || uid('gc'),
+            brand: String(g.brand || 'Gift Card'),
+            nickname: String(g.nickname || ''),
+            last4: sanitizeLast4(g.last4 || g.number || ''),
+            originalValue: orig,
+            purchasePrice: pp,
+            balance: Math.max(0, safeNum(g.balance)),
+            status: GC_STATUSES.includes(g.status) ? g.status : 'Active',
+            cruiseId: g.cruiseId || 'shared',
+            notes: String(g.notes || '')
+          };
+        }) : [];
+
+        const cashEntries = Array.isArray(data.cashEntries) ? data.cashEntries.map(ca => ({
+          id: ca.id || uid('ca'),
+          label: String(ca.label || 'Cash'),
+          amount: Math.max(0, safeNum(ca.amount)),
+          date: ca.date || getLocalISODate(),
+          cruiseId: ca.cruiseId || 'shared',
+          notes: String(ca.notes || '')
+        })) : [];
+
+        const payments = Array.isArray(data.payments) ? data.payments.map(py => ({
+          id: py.id || uid('pay'),
+          label: String(py.label || 'Payment'),
+          amount: Math.max(0, safeNum(py.amount)),
+          method: String(py.method || 'Card'),
+          date: py.date || getLocalISODate(),
+          cruiseId: py.cruiseId || activeCruiseId,
+          notes: String(py.notes || '')
+        })) : [];
+
+        return { version: 3, activeCruiseId, cruises, giftCards, cashEntries, payments };
+      }
+
+      /* =========================================================
+         Theme Management
+         ========================================================= */
+      function applyTheme(theme) {
+        const t = theme === 'dark' ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', t);
+        const sun = document.getElementById('theme-icon-sun');
+        const moon = document.getElementById('theme-icon-moon');
+        if (sun && moon) {
+          sun.style.display = t === 'dark' ? 'block' : 'none';
+          moon.style.display = t === 'dark' ? 'none' : 'block';
+        }
+        applyActiveAccent();
+        try { localStorage.setItem(THEME_KEY, t); } catch (err) {}
+      }
+
+      function initTheme() {
+        let saved = 'light';
+        try { saved = localStorage.getItem(THEME_KEY) || 'light'; } catch (err) {}
+        applyTheme(saved);
+      }
+
+      /* =========================================================
+         Per-Cruise & Rollup Math
+         ========================================================= */
+      function getActiveCruise() {
+        return state.cruises.find(c => c.id === state.activeCruiseId) || state.cruises[0];
+      }
+
+      function getCruiseLabel(cruiseId) {
+        if (!cruiseId || cruiseId === 'shared') return 'Shared Pool';
+        const c = state.cruises.find(x => x.id === cruiseId);
+        return c ? c.name : 'Shared Pool';
+      }
+
+      function computeCruiseMetrics(cruise, includeSharedInAvailable) {
+        const totalTarget = cruise.budgetItems.reduce((s, b) => s + safeNum(b.target), 0);
+        const totalPaidBudget = cruise.budgetItems.reduce((s, b) => s + safeNum(b.paid), 0);
+        const remainingGoal = Math.max(0, totalTarget - totalPaidBudget);
+
+        const assignedGCs = state.giftCards.filter(g => g.cruiseId === cruise.id);
+        const sharedGCs = state.giftCards.filter(g => !g.cruiseId || g.cruiseId === 'shared');
+        const gcAssignedBal = assignedGCs.reduce((s, g) => s + safeNum(g.balance), 0);
+        const gcSharedBal = sharedGCs.reduce((s, g) => s + safeNum(g.balance), 0);
+        const gcAssignedSavings = assignedGCs.reduce((s, g) => s + getGiftCardSavings(g), 0);
+        const gcSharedSavings = sharedGCs.reduce((s, g) => s + getGiftCardSavings(g), 0);
+
+        const assignedCash = state.cashEntries.filter(c => c.cruiseId === cruise.id);
+        const sharedCash = state.cashEntries.filter(c => !c.cruiseId || c.cruiseId === 'shared');
+        const cashAssigned = assignedCash.reduce((s, c) => s + safeNum(c.amount), 0);
+        const cashShared = sharedCash.reduce((s, c) => s + safeNum(c.amount), 0);
+
+        const paymentsTotal = state.payments
+          .filter(p => p.cruiseId === cruise.id)
+          .reduce((s, p) => s + safeNum(p.amount), 0);
+
+        const gcAvailable = includeSharedInAvailable ? (gcAssignedBal + gcSharedBal) : gcAssignedBal;
+        const cashAvailable = includeSharedInAvailable ? (cashAssigned + cashShared) : cashAssigned;
+        const availableToSpend = gcAvailable + cashAvailable;
+
+        const fundedTotal = totalPaidBudget + availableToSpend;
+        const fundedPct = totalTarget > 0 ? Math.min(100, Math.round((fundedTotal / totalTarget) * 100)) : 0;
+        const paidPct = totalTarget > 0 ? Math.min(100, Math.round((totalPaidBudget / totalTarget) * 100)) : 0;
+
+        const packTotal = cruise.packingItems.length;
+        const packDone = cruise.packingItems.filter(p => p.packed).length;
+        const packPct = packTotal > 0 ? Math.round((packDone / packTotal) * 100) : 0;
+
+        const msTotal = cruise.milestones.length;
+        const msDone = cruise.milestones.filter(ms => ms.done).length;
+
+        const deadlineStr = cruise.finalPaymentDate || cruise.sailDate;
+        const daysToDeadline = daysBetweenLocal(new Date(), deadlineStr);
+        const stillNeeded = Math.max(0, totalTarget - totalPaidBudget - gcAssignedBal - cashAssigned);
+        let monthsLeft = null;
+        let monthlyPace = 0;
+        if (daysToDeadline !== null && daysToDeadline > 0) {
+          monthsLeft = Math.max(1, Math.ceil(daysToDeadline / 30.4375));
+          monthlyPace = stillNeeded / monthsLeft;
+        }
+
+        return {
+          totalTarget, totalPaidBudget, remainingGoal,
+          gcAssignedBal, gcSharedBal, gcAvailable,
+          gcAssignedSavings, gcSharedSavings,
+          cashAssigned, cashShared, cashAvailable,
+          availableToSpend, paymentsTotal,
+          fundedTotal, fundedPct, paidPct,
+          packTotal, packDone, packPct,
+          msTotal, msDone,
+          deadlineStr, daysToDeadline, monthsLeft, stillNeeded, monthlyPace
+        };
+      }
+
+      function computeSharedPoolTotals() {
+        const sharedGCs = state.giftCards.filter(g => !g.cruiseId || g.cruiseId === 'shared');
+        const sharedGC = sharedGCs.reduce((s, g) => s + safeNum(g.balance), 0);
+        const sharedCash = state.cashEntries.filter(c => !c.cruiseId || c.cruiseId === 'shared').reduce((s, c) => s + safeNum(c.amount), 0);
+        const totalGCSavings = state.giftCards.reduce((s, g) => s + getGiftCardSavings(g), 0);
+        return { sharedGC, sharedCash, sharedTotal: sharedGC + sharedCash, totalGCSavings };
+      }
+
+      /* =========================================================
+         Inline SVG Charts (Donut + Horizontal Comparison Bar)
+         ========================================================= */
+      function buildDonutSVG(segments, centerLabel, centerValue) {
+        const size = 160;
+        const cx = size / 2, cy = size / 2, r = 56, stroke = 19;
+        const circ = 2 * Math.PI * r;
+        const total = segments.reduce((s, seg) => s + Math.max(0, seg.value), 0);
+        if (total <= 0) {
+          return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" aria-label="No data">
+            <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--surface-alt)" stroke-width="${stroke}"></circle>
+            <text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text-muted)">${escapeHtml(centerLabel)}</text>
+            <text x="${cx}" y="${cy + 14}" text-anchor="middle" font-size="13.5" font-weight="800" fill="var(--text)">${escapeHtml(centerValue)}</text>
+          </svg>`;
+        }
+        let offset = 0;
+        const circles = segments.filter(s => s.value > 0).map(seg => {
+          const dash = (seg.value / total) * circ;
+          const el = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${seg.color}" stroke-width="${stroke}" stroke-dasharray="${dash.toFixed(2)} ${circ.toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 ${cx} ${cy})"></circle>`;
+          offset += dash;
+          return el;
+        }).join('');
+        return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" aria-label="${escapeHtml(centerLabel)} donut chart">
+          <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--surface-alt)" stroke-width="${stroke}"></circle>
+          ${circles}
+          <text x="${cx}" y="${cy - 5}" text-anchor="middle" font-size="10" font-weight="700" fill="var(--text-muted)">${escapeHtml(centerLabel)}</text>
+          <text x="${cx}" y="${cy + 13}" text-anchor="middle" font-size="13" font-weight="800" fill="var(--text)">${escapeHtml(centerValue)}</text>
+        </svg>`;
+      }
+
+      function buildComparisonBarSVG(totalGoal, paid, available) {
+        const safeGoal = Math.max(totalGoal, paid + available, 1);
+        const w = 360, h = 112;
+        const barMax = 215;
+        const rows = [
+          { label: 'Trip Goal', val: totalGoal, color: 'var(--accent)' },
+          { label: 'Paid', val: paid, color: '#059669' },
+          { label: 'Available', val: available, color: '#0E9AA7' }
+        ];
+        return `<svg viewBox="0 0 ${w} ${h}" style="width:100%; max-width:440px; height:auto; display:block;" role="img" aria-label="Goal vs Paid vs Available bar chart">
+          ${rows.map((r, i) => {
+            const y = 14 + i * 34;
+            const bw = Math.max(2, (Math.max(0, r.val) / safeGoal) * barMax);
+            return `
+              <text x="0" y="${y + 14}" font-size="11.5" font-weight="700" fill="var(--text-secondary)">${escapeHtml(r.label)}</text>
+              <rect x="68" y="${y}" width="${barMax}" height="20" rx="6" fill="var(--surface-alt)"></rect>
+              <rect x="68" y="${y}" width="${bw.toFixed(1)}" height="20" rx="6" fill="${r.color}"></rect>
+              <text x="${w}" y="${y + 14}" text-anchor="end" font-size="11.5" font-weight="800" fill="var(--text)">${escapeHtml(formatCurrency(r.val))}</text>
+            `;
+          }).join('')}
+        </svg>`;
+      }
+
+      /* =========================================================
+         Toasts & Custom Modal (Zero alert/confirm/prompt!)
+         ========================================================= */
+      function showToast(message, type) {
+        const c = document.getElementById('toast-container');
+        if (!c) return;
+        const t = document.createElement('div');
+        t.className = `toast ${type || ''}`;
+        t.textContent = message;
+        c.appendChild(t);
+        setTimeout(() => t.remove(), 3200);
+      }
+
+      function openModal({ title, bodyHtml, footerHtml, onOpen }) {
+        const bd = document.getElementById('modal-backdrop');
+        document.getElementById('modal-title').textContent = title;
+        document.getElementById('modal-body').innerHTML = bodyHtml;
+        document.getElementById('modal-footer').innerHTML = footerHtml || '';
+        bd.classList.add('open');
+        if (typeof onOpen === 'function') onOpen(bd);
+      }
+
+      function closeModal() {
+        document.getElementById('modal-backdrop').classList.remove('open');
+      }
+
+      function openConfirmModal(title, message, confirmText, onConfirm) {
+        openModal({
+          title,
+          bodyHtml: `<p style="margin:0; font-size:0.92rem; color:var(--text-secondary); line-height:1.5;">${escapeHtml(message)}</p>`,
+          footerHtml: `
+            <button type="button" class="btn btn-secondary" id="modal-cancel-btn">Cancel</button>
+            <button type="button" class="btn btn-danger-solid" id="modal-confirm-btn">${escapeHtml(confirmText || 'Delete')}</button>
+          `,
+          onOpen: () => {
+            document.getElementById('modal-cancel-btn').addEventListener('click', closeModal);
+            document.getElementById('modal-confirm-btn').addEventListener('click', () => { closeModal(); onConfirm(); });
+          }
+        });
+      }
+
+      /* =========================================================
+         Countdown Ticker
+         ========================================================= */
+      function updateCountdownDOM() {
+        const container = document.getElementById('hero-countdown');
+        if (!container) return;
+        const cruise = getActiveCruise();
+        if (!cruise) return;
+        const p = getCountdownParts(cruise.sailDate, new Date());
+        if (!p.valid) {
+          container.innerHTML = `<div class="cd-banner-done">Set Sail Date</div>`;
+          return;
+        }
+        if (p.status === 'today') {
+          container.innerHTML = `<div class="cd-banner-done">Sail Away Day!</div>`;
+          return;
+        }
+        if (p.status === 'past') {
+          container.innerHTML = `<div class="cd-banner-done">Completed · ${p.days.toLocaleString('en-US')}d ago</div>`;
+          return;
+        }
+        container.innerHTML = `
+          <div class="countdown-grid" aria-label="Countdown to sail date">
+            <div class="cd-box"><span class="cd-num">${p.days.toLocaleString('en-US')}</span><span class="cd-lbl">DAYS</span></div>
+            <div class="cd-box"><span class="cd-num">${String(p.hours).padStart(2, '0')}</span><span class="cd-lbl">HRS</span></div>
+            <div class="cd-box"><span class="cd-num">${String(p.minutes).padStart(2, '0')}</span><span class="cd-lbl">MIN</span></div>
+            <div class="cd-box"><span class="cd-num">${String(p.seconds).padStart(2, '0')}</span><span class="cd-lbl">SEC</span></div>
+          </div>
+        `;
+      }
+
+      function startCountdownTicker() {
+        if (countdownTimer) clearInterval(countdownTimer);
+        countdownTimer = setInterval(updateCountdownDOM, 1000);
+      }
+
+      /* =========================================================
+         Navigation & Global Context Strip
+         ========================================================= */
+      function renderCruiseSwitcherAndStrip() {
+        const sel = document.getElementById('cruise-switcher');
+        if (sel) {
+          sel.innerHTML = state.cruises.map(c =>
+            `<option value="${escapeHtml(c.id)}" ${c.id === state.activeCruiseId ? 'selected' : ''}>${escapeHtml(c.name)}${c.archived ? ' (Archived)' : ''}</option>`
+          ).join('');
+        }
+        applyActiveAccent();
+        const strip = document.getElementById('active-context-strip');
+        const c = getActiveCruise();
+        if (strip && c) {
+          strip.innerHTML = `
+            <span class="pill"><span style="width:7px;height:7px;border-radius:99px;background:${getAccentHex(c.colorAccent)};display:inline-block;"></span> ${escapeHtml(c.ship || 'Ship TBD')}</span>
+            <span>Viewing: <strong>${escapeHtml(c.name)}</strong></span>
+            ${c.sailDate ? `<span>· ${formatDisplayDate(c.sailDate)}</span>` : ''}
+            ${c.archived ? `<span class="badge badge-amber">Archived / Completed</span>` : ''}
+          `;
+        }
+      }
+
+      function switchTab(tab) {
+        activeTab = tab;
+        document.querySelectorAll('.view-section').forEach(sec => sec.classList.remove('active'));
+        const target = document.getElementById(`view-${tab}`);
+        if (target) target.classList.add('active');
+        document.querySelectorAll('.nav-tab').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
+        document.querySelectorAll('.m-tab').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.tab === 'more' ? (tab === 'extras' || tab === 'data') : btn.dataset.tab === tab);
+        });
+        renderCurrentView();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      function renderCurrentView() {
+        renderCruiseSwitcherAndStrip();
+        switch (activeTab) {
+          case 'trips': renderTripsView(); break;
+          case 'dashboard': renderDashboardView(); break;
+          case 'budget': renderBudgetView(); break;
+          case 'funds': renderFundsView(); break;
+          case 'packing': renderPackingView(); break;
+          case 'extras': renderExtrasView(); break;
+          case 'data': renderDataView(); break;
+          default: renderDashboardView();
+        }
+      }
+
+      /* =========================================================
+         View 1: All Trips Overview (Upcoming vs Archived)
+         ========================================================= */
+      function renderTripsView() {
+        const el = document.getElementById('view-trips');
+        const pool = computeSharedPoolTotals();
+        const upcomingCount = state.cruises.filter(c => !c.archived).length;
+        const archivedCount = state.cruises.filter(c => c.archived).length;
+
+        const filteredCruises = state.cruises.filter(c => {
+          if (tripsFilter === 'upcoming') return !c.archived;
+          if (tripsFilter === 'archived') return c.archived;
+          return true;
+        });
+
+        const totalGoals = state.cruises.filter(c => !c.archived).reduce((s, c) => s + computeCruiseMetrics(c, false).totalTarget, 0);
+        const totalPaid = state.cruises.filter(c => !c.archived).reduce((s, c) => s + computeCruiseMetrics(c, false).totalPaidBudget, 0);
+
+        const cardsHtml = filteredCruises.map(c => {
+          const m = computeCruiseMetrics(c, false);
+          const cd = getCountdownParts(c.sailDate, new Date());
+          const cdBadge = c.archived ? 'Archived'
+            : !cd.valid ? 'No date'
+            : cd.status === 'today' ? 'Sailing Today!'
+            : cd.status === 'past' ? `Completed · ${cd.days}d ago`
+            : `${cd.days.toLocaleString('en-US')} days away`;
+          const isActive = c.id === state.activeCruiseId;
+          const dur = tripDurationDays(c);
+          const hex = getAccentHex(c.colorAccent);
+
+          return `
+            <article class="trip-card ${isActive ? 'is-active' : ''} ${c.archived ? 'is-archived' : ''}" style="border-top-color:${hex}; ${isActive ? `border-color:${hex};` : ''}">
+              <div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:7px; align-items:center;">
+                  ${isActive ? `<span class="badge" style="background:${hex}; color:${document.documentElement.getAttribute('data-theme') === 'dark' ? '#0A111F' : '#FFFFFF'}; border-color:transparent;">Active</span>` : ''}
+                  <span class="badge badge-teal">${escapeHtml(cdBadge)}</span>
+                  ${dur ? `<span class="badge">${dur} Nights</span>` : ''}
+                </div>
+                <h3 style="margin:0; font-size:1.08rem; font-weight:800; line-height:1.25;">${escapeHtml(c.name)}</h3>
+                <p class="card-subtitle">${escapeHtml(c.ship || 'Ship TBD')}${c.line ? ' · ' + escapeHtml(c.line) : ''}</p>
+                <p class="card-subtitle">Sails ${formatDisplayDate(c.sailDate)}${c.departurePort ? ' · ' + escapeHtml(c.departurePort) : ''}</p>
+              </div>
+
+              <div class="progress-wrap">
+                <div class="progress-meta">
+                  <span>Funded (${m.fundedPct}%)</span>
+                  <span>${formatCurrency(m.fundedTotal)} / ${formatCurrency(m.totalTarget)}</span>
+                </div>
+                <div class="progress-track">
+                  <div class="progress-fill" style="width:${m.fundedPct}%; background:${hex};"></div>
+                </div>
+              </div>
+
+              <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:8px; font-size:0.79rem;">
+                <div style="background:var(--surface-alt); padding:8px 10px; border-radius:8px;">
+                  <div class="text-muted" style="font-size:0.68rem; font-weight:700;">PAID SO FAR</div>
+                  <div class="fw-bold tabular">${formatCurrency(m.totalPaidBudget)}</div>
+                </div>
+                <div style="background:var(--surface-alt); padding:8px 10px; border-radius:8px;">
+                  <div class="text-muted" style="font-size:0.68rem; font-weight:700;">REMAINING</div>
+                  <div class="fw-bold tabular">${formatCurrency(m.remainingGoal)}</div>
+                </div>
+              </div>
+
+              <div style="font-size:0.77rem; color:var(--text-secondary); display:flex; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                <span>Packing: <strong>${m.packDone}/${m.packTotal}</strong> (${m.packPct}%)</span>
+                <span>Milestones: <strong>${m.msDone}/${m.msTotal}</strong></span>
+              </div>
+
+              <div class="btn-row" style="margin-top:auto; padding-top:4px;">
+                <button type="button" class="btn btn-primary btn-sm" style="background:${hex};" data-action="select-cruise" data-id="${escapeHtml(c.id)}">Open</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-action="edit-cruise" data-id="${escapeHtml(c.id)}">Edit</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-action="dup-cruise" data-id="${escapeHtml(c.id)}">Duplicate</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-action="toggle-archive" data-id="${escapeHtml(c.id)}">${c.archived ? 'Restore' : 'Archive'}</button>
+                ${state.cruises.length > 1 ? `<button type="button" class="btn btn-danger btn-sm" data-action="del-cruise" data-id="${escapeHtml(c.id)}">Delete</button>` : ''}
+              </div>
+            </article>
+          `;
+        }).join('');
+
+        el.innerHTML = `
+          <div class="card-header">
+            <div>
+              <h1 style="margin:0; font-size:1.42rem; font-weight:800; letter-spacing:-0.02em;">All Cruises Overview</h1>
+              <p class="card-subtitle">Each cruise tracks its own countdown, budget, packing, milestones, ports, notes &amp; helper independently.</p>
+            </div>
+            <button type="button" class="btn btn-primary" id="btn-add-cruise-overview">+ Add New Cruise</button>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">Upcoming / Archived</div>
+              <div class="kpi-value">${upcomingCount} <span style="font-size:0.9rem; color:var(--text-muted); font-weight:700;">/ ${archivedCount}</span></div>
+              <div class="kpi-note">Total ${state.cruises.length} cruise${state.cruises.length === 1 ? '' : 's'}</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Upcoming Goals</div>
+              <div class="kpi-value">${formatCurrency(totalGoals)}</div>
+              <div class="kpi-note">${formatCurrency(totalPaid)} paid</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Shared Pool</div>
+              <div class="kpi-value">${formatCurrency(pool.sharedTotal)}</div>
+              <div class="kpi-note">GC ${formatCurrency(pool.sharedGC)} · Cash ${formatCurrency(pool.sharedCash)}</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Gift Card Savings</div>
+              <div class="kpi-value text-success">${formatCurrency(pool.totalGCSavings)}</div>
+              <div class="kpi-note">Total discounts earned</div>
+            </div>
+          </div>
+
+          <div class="filter-bar">
+            <button type="button" class="chip ${tripsFilter === 'upcoming' ? 'active' : ''}" data-trip-filter="upcoming">Upcoming (${upcomingCount})</button>
+            <button type="button" class="chip ${tripsFilter === 'archived' ? 'active' : ''}" data-trip-filter="archived">Past / Archived (${archivedCount})</button>
+            <button type="button" class="chip ${tripsFilter === 'all' ? 'active' : ''}" data-trip-filter="all">All (${state.cruises.length})</button>
+          </div>
+
+          <div class="grid-3">
+            ${cardsHtml}
+            ${tripsFilter !== 'archived' ? `
+              <button type="button" class="trip-card trip-card-add" id="btn-add-second-slot">
+                <div style="width:44px; height:44px; border-radius:999px; background:var(--accent-soft); color:var(--accent); display:grid; place-items:center; margin-bottom:4px;">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                </div>
+                <div style="font-weight:800; font-size:0.98rem;">Add Another Cruise</div>
+                <div class="card-subtitle" style="max-width:230px;">Pick a unique color theme so every trip feels distinct at a glance.</div>
+              </button>
+            ` : (!filteredCruises.length ? `<div class="empty-state" style="grid-column:1/-1;">No archived cruises yet. Archive a completed cruise to preserve its totals separately.</div>` : '')}
+          </div>
+        `;
+
+        document.getElementById('btn-add-cruise-overview').addEventListener('click', () => openCruiseModal(null));
+        const slot = document.getElementById('btn-add-second-slot');
+        if (slot) slot.addEventListener('click', () => openCruiseModal(null));
+
+        el.querySelectorAll('[data-trip-filter]').forEach(btn => {
+          btn.addEventListener('click', () => { tripsFilter = btn.dataset.tripFilter; renderTripsView(); });
+        });
+        el.querySelectorAll('[data-action="select-cruise"]').forEach(btn => {
+          btn.addEventListener('click', () => { state.activeCruiseId = btn.dataset.id; saveState(); switchTab('dashboard'); });
+        });
+        el.querySelectorAll('[data-action="edit-cruise"]').forEach(btn => {
+          btn.addEventListener('click', () => openCruiseModal(btn.dataset.id));
+        });
+        el.querySelectorAll('[data-action="dup-cruise"]').forEach(btn => {
+          btn.addEventListener('click', () => duplicateCruise(btn.dataset.id));
+        });
+        el.querySelectorAll('[data-action="toggle-archive"]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const c = state.cruises.find(x => x.id === btn.dataset.id);
+            if (!c) return;
+            c.archived = !c.archived;
+            saveState();
+            renderTripsView();
+            showToast(c.archived ? `Archived "${c.name}"` : `Restored "${c.name}" to Upcoming`, 'success');
+          });
+        });
+        el.querySelectorAll('[data-action="del-cruise"]').forEach(btn => {
+          btn.addEventListener('click', () => confirmDeleteCruise(btn.dataset.id));
+        });
+      }
+
+      /* =========================================================
+         View 2: Active Cruise Dashboard
+         ========================================================= */
+      function renderDashboardView() {
+        const el = document.getElementById('view-dashboard');
+        const cruise = getActiveCruise();
+        const includeShared = fundsScope !== 'cruise_only';
+        const m = computeCruiseMetrics(cruise, includeShared);
+        const dur = tripDurationDays(cruise);
+
+        const quickItems = cruise.packingItems.filter(p => p.quick);
+        const checklistToShow = quickItems.length ? quickItems : cruise.packingItems.slice(0, 6);
+
+        const catTotals = {};
+        cruise.budgetItems.forEach(b => { catTotals[b.category] = (catTotals[b.category] || 0) + safeNum(b.target); });
+        const chartSegments = Object.entries(catTotals)
+          .sort((a, b) => b[1] - a[1])
+          .map(([cat, val], idx) => ({ label: cat, value: val, color: CHART_COLORS[idx % CHART_COLORS.length] }));
+
+        const paceText = m.stillNeeded <= 0
+          ? `<span class="badge badge-success">Fully Covered!</span> Paid + assigned funds cover your full goal.`
+          : m.monthsLeft
+            ? `Save <strong>${formatCurrency(m.monthlyPace)}/mo</strong> (${m.monthsLeft} mo left) to hit ${cruise.finalPaymentDate ? 'Final Payment' : 'Sail Date'} by <strong>${formatDisplayDate(m.deadlineStr)}</strong>.`
+            : `Set a future Final Payment or Sail Date to compute your monthly savings pace.`;
+
+        const upcoming = cruise.budgetItems
+          .filter(b => b.dueDate && safeNum(b.target) > safeNum(b.paid))
+          .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+          .slice(0, 4);
+
+        el.innerHTML = `
+          <div class="hero">
+            <div style="min-width:0;">
+              <div class="hero-eyebrow">
+                <span>${escapeHtml(cruise.line || 'Cruise')}</span>
+                ${dur ? `<span>· ${dur} Nights</span>` : ''}
+                ${cruise.archived ? `<span>· Archived</span>` : ''}
+              </div>
+              <h1 class="hero-title">${escapeHtml(cruise.name)}</h1>
+              <p class="hero-meta">
+                ${escapeHtml(cruise.ship || 'Ship TBD')}
+                ${cruise.sailDate ? ` · Sails ${formatDisplayDate(cruise.sailDate)}` : ''}
+                ${cruise.departurePort ? ` · ${escapeHtml(cruise.departurePort)}` : ''}
+              </p>
+              <div class="btn-row mt-2 no-print">
+                <button type="button" class="btn btn-sm" style="background:rgba(255,255,255,0.2); color:#FFF; border-color:rgba(255,255,255,0.32);" id="hero-edit-cruise">Edit Trip</button>
+                <button type="button" class="btn btn-sm" style="background:rgba(255,255,255,0.2); color:#FFF; border-color:rgba(255,255,255,0.32);" id="hero-all-trips">All Cruises (${state.cruises.length})</button>
+              </div>
+            </div>
+            <div class="countdown-wrap" id="hero-countdown"></div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">Trip Goal</div>
+              <div class="kpi-value">${formatCurrency(m.totalTarget)}</div>
+              <div class="kpi-note">${cruise.budgetItems.length} item${cruise.budgetItems.length === 1 ? '' : 's'}</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Paid So Far</div>
+              <div class="kpi-value text-success">${formatCurrency(m.totalPaidBudget)}</div>
+              <div class="kpi-note">${m.paidPct}% of goal</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">${includeShared ? 'Available (+ Shared)' : 'This Cruise Funds'}</div>
+              <div class="kpi-value">${formatCurrency(m.availableToSpend)}</div>
+              <div class="kpi-note">${m.gcAssignedSavings > 0 ? `Saved ${formatCurrency(m.gcAssignedSavings)} on GCs` : (includeShared ? `Incl. ${formatCurrency(m.gcSharedBal + m.cashShared)} shared` : 'Cruise-only scope')}</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Remaining Goal</div>
+              <div class="kpi-value">${formatCurrency(m.remainingGoal)}</div>
+              <div class="kpi-note">${m.fundedPct}% total funded</div>
+            </div>
+          </div>
+
+          <div class="card mb-3">
+            <div class="progress-wrap">
+              <div class="progress-meta">
+                <span>Funding Progress (${includeShared ? 'Paid + Cruise + Shared' : 'Paid + This Cruise Only'})</span>
+                <span>${m.fundedPct}% (${formatCurrency(m.fundedTotal)} of ${formatCurrency(m.totalTarget)})</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" style="width:${m.fundedPct}%;"></div>
+              </div>
+            </div>
+            <div style="margin-top:11px; font-size:0.86rem; color:var(--text-secondary); display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+              <div>${paceText}</div>
+              <div class="btn-row no-print">
+                <button type="button" class="btn btn-secondary btn-sm" id="dash-toggle-scope">${includeShared ? 'Show Cruise Only' : 'Include Shared Pool'}</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="dash-go-budget">Goal Planner</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="stack">
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h2 class="card-title">Quick Checklist</h2>
+                    <p class="card-subtitle">Synced live with ${escapeHtml(cruise.name)} Packing List (${m.packDone}/${m.packTotal})</p>
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm no-print" id="dash-go-packing">View All</button>
+                </div>
+                <div class="progress-wrap mb-2">
+                  <div class="progress-track" style="height:8px;"><div class="progress-fill green" style="width:${m.packPct}%;"></div></div>
+                </div>
+                ${checklistToShow.length ? `
+                  <div class="stack" style="gap:7px;">
+                    ${checklistToShow.map(item => `
+                      <label class="check-row">
+                        <input type="checkbox" data-quick-pack-id="${escapeHtml(item.id)}" ${item.packed ? 'checked' : ''}>
+                        <span class="check-label ${item.packed ? 'done' : ''}">${escapeHtml(item.text)}</span>
+                        <span class="badge">${escapeHtml(item.category)}</span>
+                      </label>
+                    `).join('')}
+                  </div>
+                ` : `<div class="empty-state">No packing items yet for this cruise.</div>`}
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h2 class="card-title">Pre-Cruise Milestones</h2>
+                    <p class="card-subtitle">${m.msDone}/${m.msTotal} completed for this trip</p>
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm no-print" id="dash-go-extras">Ports &amp; Vault</button>
+                </div>
+                <div class="stack" style="gap:7px;">
+                  ${cruise.milestones.slice(0, 5).map(ms => `
+                    <label class="check-row">
+                      <input type="checkbox" data-ms-id="${escapeHtml(ms.id)}" ${ms.done ? 'checked' : ''}>
+                      <span class="check-label ${ms.done ? 'done' : ''}">${escapeHtml(ms.label)}</span>
+                      <span class="badge badge-amber">${formatDisplayDate(ms.dueDate)}</span>
+                    </label>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+
+            <div class="stack">
+              <div class="card">
+                <h2 class="card-title mb-2">Goal vs. Paid vs. Available</h2>
+                ${buildComparisonBarSVG(m.totalTarget, m.totalPaidBudget, m.availableToSpend)}
+              </div>
+
+              <div class="card">
+                <h2 class="card-title mb-2">Budget Breakdown</h2>
+                <div class="chart-box chart-box-row">
+                  ${buildDonutSVG(chartSegments, 'Total Goal', formatCurrency(m.totalTarget))}
+                  <div class="chart-legend">
+                    ${chartSegments.length ? chartSegments.map(seg => `
+                      <div class="legend-item">
+                        <span class="legend-left"><span class="legend-dot" style="background:${seg.color};"></span><span>${escapeHtml(seg.label)}</span></span>
+                        <span class="fw-bold tabular">${formatCurrency(seg.value)}</span>
+                      </div>
+                    `).join('') : '<div class="text-muted">Add budget items to see breakdown.</div>'}
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <h2 class="card-title mb-2">Upcoming Due Dates</h2>
+                ${upcoming.length ? `
+                  <div class="item-list">
+                    ${upcoming.map(b => `
+                      <div class="item-row" style="padding:10px 12px;">
+                        <div class="item-main">
+                          <div class="item-title" style="font-size:0.87rem;">${escapeHtml(b.title)}</div>
+                          <div class="item-meta">
+                            <span class="badge badge-amber">Due ${formatDisplayDate(b.dueDate)}</span>
+                            <span>${escapeHtml(b.category)}</span>
+                          </div>
+                        </div>
+                        <div class="item-amount">${formatCurrency(Math.max(0, safeNum(b.target) - safeNum(b.paid)))}</div>
+                      </div>
+                    `).join('')}
+                  </div>
+                ` : `<div class="empty-state">All dated budget items are paid up!</div>`}
+              </div>
+            </div>
+          </div>
+        `;
+
+        updateCountdownDOM();
+        document.getElementById('hero-edit-cruise').addEventListener('click', () => openCruiseModal(cruise.id));
+        document.getElementById('hero-all-trips').addEventListener('click', () => switchTab('trips'));
+        document.getElementById('dash-go-budget').addEventListener('click', () => switchTab('budget'));
+        document.getElementById('dash-go-packing').addEventListener('click', () => switchTab('packing'));
+        document.getElementById('dash-go-extras').addEventListener('click', () => switchTab('extras'));
+        document.getElementById('dash-toggle-scope').addEventListener('click', () => {
+          fundsScope = includeShared ? 'cruise_only' : 'include_shared';
+          renderDashboardView();
+        });
+        el.querySelectorAll('input[data-quick-pack-id]').forEach(cb => {
+          cb.addEventListener('change', () => {
+            const item = cruise.packingItems.find(p => p.id === cb.dataset.quickPackId);
+            if (item) { item.packed = cb.checked; saveState(); renderDashboardView(); }
+          });
+        });
+        el.querySelectorAll('input[data-ms-id]').forEach(cb => {
+          cb.addEventListener('change', () => {
+            const ms = cruise.milestones.find(x => x.id === cb.dataset.msId);
+            if (ms) { ms.done = cb.checked; saveState(); renderDashboardView(); }
+          });
+        });
+      }
+
+      /* =========================================================
+         View 3: Goal Planner
+         ========================================================= */
+      function renderBudgetView() {
+        const el = document.getElementById('view-budget');
+        const cruise = getActiveCruise();
+        const m = computeCruiseMetrics(cruise, false);
+        const filtered = budgetCategoryFilter === 'All'
+          ? cruise.budgetItems
+          : cruise.budgetItems.filter(b => b.category === budgetCategoryFilter);
+
+        el.innerHTML = `
+          <div class="card-header">
+            <div>
+              <h1 style="margin:0; font-size:1.38rem; font-weight:800;">Goal Planner</h1>
+              <p class="card-subtitle">${escapeHtml(cruise.name)} · Independent budget &amp; payment targets</p>
+            </div>
+            <button type="button" class="btn btn-primary" id="btn-add-budget">+ Add Budget Item</button>
+          </div>
+
+          <div class="card mb-3">
+            <div class="grid-2" style="align-items:center;">
+              <div class="progress-wrap">
+                <div class="progress-meta">
+                  <span>Paid Progress (${m.paidPct}%)</span>
+                  <span>${formatCurrency(m.totalPaidBudget)} / ${formatCurrency(m.totalTarget)}</span>
+                </div>
+                <div class="progress-track"><div class="progress-fill" style="width:${m.paidPct}%;"></div></div>
+                <div class="item-meta mt-2">
+                  <span>Remaining: <strong>${formatCurrency(m.remainingGoal)}</strong></span>
+                  <span>·</span>
+                  <span>Assigned GC/Cash: <strong>${formatCurrency(m.gcAssignedBal + m.cashAssigned)}</strong></span>
+                </div>
+              </div>
+              <div style="background:var(--accent-soft); border:1px solid var(--border); padding:12px 14px; border-radius:var(--radius-sm);">
+                <div class="kpi-label" style="color:var(--accent);">Monthly Savings Pace</div>
+                <div style="font-size:1.12rem; font-weight:800;" class="tabular">
+                  ${m.stillNeeded <= 0 ? '$0.00 / mo (Covered!)' : m.monthsLeft ? `${formatCurrency(m.monthlyPace)} / mo` : 'Set deadline'}
+                </div>
+                <div style="font-size:0.78rem; color:var(--text-secondary); margin-top:2px;">
+                  ${m.stillNeeded <= 0 ? 'Paid + assigned funds cover this trip!' : m.monthsLeft ? `${m.monthsLeft} mo left until ${formatDisplayDate(m.deadlineStr)}` : 'Add a future Final Payment date in Edit Trip.'}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="filter-bar">
+            ${['All', ...BUDGET_CATEGORIES].map(cat => `<button type="button" class="chip ${budgetCategoryFilter === cat ? 'active' : ''}" data-budget-cat="${escapeHtml(cat)}">${escapeHtml(cat)}</button>`).join('')}
+          </div>
+
+          <div class="item-list">
+            ${filtered.length ? filtered.map(b => {
+              const target = safeNum(b.target), paid = safeNum(b.paid), rem = Math.max(0, target - paid);
+              const pct = target > 0 ? Math.min(100, Math.round((paid / target) * 100)) : 0;
+              return `
+                <div class="item-row" style="flex-direction:column; gap:10px;">
+                  <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; width:100%;">
+                    <div class="item-main">
+                      <h3 class="item-title">${escapeHtml(b.title)}</h3>
+                      <div class="item-meta">
+                        <span class="badge badge-accent">${escapeHtml(b.category)}</span>
+                        ${b.dueDate ? `<span class="badge badge-amber">Due ${formatDisplayDate(b.dueDate)}</span>` : ''}
+                        ${b.linkedStopId ? `<span class="badge badge-teal">Linked Excursion</span>` : ''}
+                        ${rem <= 0 && target > 0 ? `<span class="badge badge-success">Paid in Full</span>` : ''}
+                      </div>
+                      ${b.notes ? `<div style="font-size:0.79rem; color:var(--text-secondary); margin-top:5px;">${escapeHtml(b.notes)}</div>` : ''}
+                    </div>
+                    <div class="item-right">
+                      <div class="item-amount">${formatCurrency(target)}</div>
+                      <div style="font-size:0.75rem; color:var(--text-muted);" class="tabular">Paid ${formatCurrency(paid)} · Left ${formatCurrency(rem)}</div>
+                    </div>
+                  </div>
+                  <div class="progress-wrap"><div class="progress-track" style="height:8px;"><div class="progress-fill ${rem <= 0 && target > 0 ? 'green' : ''}" style="width:${pct}%;"></div></div></div>
+                  <div class="btn-row">
+                    <button type="button" class="btn btn-secondary btn-sm" data-action="edit-budget" data-id="${escapeHtml(b.id)}">Edit</button>
+                    <button type="button" class="btn btn-danger btn-sm" data-action="del-budget" data-id="${escapeHtml(b.id)}">Delete</button>
+                  </div>
+                </div>
+              `;
+            }).join('') : `<div class="empty-state">No budget items match this category for ${escapeHtml(cruise.name)}.</div>`}
+          </div>
+        `;
+
+        document.getElementById('btn-add-budget').addEventListener('click', () => openBudgetModal(null));
+        el.querySelectorAll('[data-budget-cat]').forEach(btn => btn.addEventListener('click', () => { budgetCategoryFilter = btn.dataset.budgetCat; renderBudgetView(); }));
+        el.querySelectorAll('[data-action="edit-budget"]').forEach(btn => btn.addEventListener('click', () => openBudgetModal(btn.dataset.id)));
+        el.querySelectorAll('[data-action="del-budget"]').forEach(btn => btn.addEventListener('click', () => {
+          const item = cruise.budgetItems.find(x => x.id === btn.dataset.id);
+          if (!item) return;
+          openConfirmModal('Delete Budget Item', `Remove "${item.title}" (${formatCurrency(item.target)}) from ${cruise.name}?`, 'Delete Item', () => {
+            cruise.budgetItems = cruise.budgetItems.filter(x => x.id !== item.id);
+            cruise.itinerary.forEach(st => { if (st.linkedBudgetId === item.id) st.linkedBudgetId = ''; });
+            saveState(); renderBudgetView(); showToast('Budget item deleted', 'success');
+          });
+        }));
+      }
+
+      /* =========================================================
+         View 4: Funds & Cash (Safe Last-4 + Discount Tracker!)
+         ========================================================= */
+      function renderFundsView() {
+        const el = document.getElementById('view-funds');
+        const cruise = getActiveCruise();
+
+        const matchScope = (item) => {
+          if (fundsScope === 'all') return true;
+          if (fundsScope === 'cruise_only') return item.cruiseId === cruise.id;
+          return item.cruiseId === cruise.id || !item.cruiseId || item.cruiseId === 'shared';
+        };
+
+        const gcList = state.giftCards.filter(matchScope);
+        const cashList = state.cashEntries.filter(matchScope);
+        const payList = state.payments.filter(p => fundsScope === 'all' ? true : p.cruiseId === cruise.id);
+
+        const gcTotal = gcList.reduce((s, g) => s + safeNum(g.balance), 0);
+        const gcSavingsScope = gcList.reduce((s, g) => s + getGiftCardSavings(g), 0);
+        const gcSavingsAll = state.giftCards.reduce((s, g) => s + getGiftCardSavings(g), 0);
+        const cashTotal = cashList.reduce((s, c) => s + safeNum(c.amount), 0);
+        const available = gcTotal + cashTotal;
+
+        const metrics = computeCruiseMetrics(cruise, fundsScope !== 'cruise_only');
+        const fundingChart = [
+          { label: 'Paid to Goal', value: metrics.totalPaidBudget, color: '#0F766E' },
+          { label: 'Gift Cards', value: gcTotal, color: getAccentHex(cruise.colorAccent) },
+          { label: 'Cash Savings', value: cashTotal, color: '#0E9AA7' },
+          { label: 'Still Needed', value: Math.max(0, metrics.totalTarget - metrics.totalPaidBudget - available), color: '#D97706' }
+        ];
+
+        el.innerHTML = `
+          <div class="card-header">
+            <div>
+              <h1 style="margin:0; font-size:1.38rem; font-weight:800;">Funds &amp; Cash</h1>
+              <p class="card-subtitle">Safe last-4 gift card vault with discount savings tracker</p>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-add-gc">+ Gift Card</button>
+              <button type="button" class="btn btn-teal btn-sm" id="btn-add-cash">+ Cash</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-add-pay">+ Payment</button>
+            </div>
+          </div>
+
+          <div class="filter-bar">
+            <span class="text-muted" style="font-size:0.76rem; font-weight:700;">Scope:</span>
+            <button type="button" class="chip ${fundsScope === 'cruise_only' ? 'active' : ''}" data-scope="cruise_only">This Cruise Only</button>
+            <button type="button" class="chip ${fundsScope === 'include_shared' ? 'active' : ''}" data-scope="include_shared">Include Shared Pool</button>
+            <button type="button" class="chip ${fundsScope === 'all' ? 'active' : ''}" data-scope="all">All Cruises &amp; Shared</button>
+          </div>
+
+          <div class="kpi-grid-5">
+            <div class="kpi-card">
+              <div class="kpi-label">Available Funds</div>
+              <div class="kpi-value">${formatCurrency(available)}</div>
+              <div class="kpi-note">GC + Cash in scope</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Gift Cards Balance</div>
+              <div class="kpi-value">${formatCurrency(gcTotal)}</div>
+              <div class="kpi-note">${gcList.length} card${gcList.length === 1 ? '' : 's'}</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">GC Discounts Saved</div>
+              <div class="kpi-value text-success">${formatCurrency(gcSavingsScope)}</div>
+              <div class="kpi-note">${formatCurrency(gcSavingsAll)} total all trips</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Cash Savings</div>
+              <div class="kpi-value">${formatCurrency(cashTotal)}</div>
+              <div class="kpi-note">${cashList.length} entr${cashList.length === 1 ? 'y' : 'ies'}</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Remaining Goal</div>
+              <div class="kpi-value">${formatCurrency(metrics.remainingGoal)}</div>
+              <div class="kpi-note">${metrics.fundedPct}% funded</div>
+            </div>
+          </div>
+
+          <div class="card mb-3">
+            <h2 class="card-title mb-2">Funding Mix (${escapeHtml(cruise.name)})</h2>
+            <div class="chart-box chart-box-row">
+              ${buildDonutSVG(fundingChart, 'Trip Goal', formatCurrency(metrics.totalTarget))}
+              <div class="chart-legend">
+                ${fundingChart.map(seg => `
+                  <div class="legend-item">
+                    <span class="legend-left"><span class="legend-dot" style="background:${seg.color};"></span><span>${escapeHtml(seg.label)}</span></span>
+                    <span class="fw-bold tabular">${formatCurrency(seg.value)}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+
+          <div class="card mb-3">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Safe Gift Card Vault</h2>
+                <p class="card-subtitle">Tracks brand, last 4 digits, balance &amp; discount savings earned</p>
+              </div>
+            </div>
+            <div class="notice-box mb-3">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+              <div><strong>Privacy &amp; Security:</strong> Data lives only in local browser storage. <strong>Never enter full gift card numbers or PINs</strong> — only the last 4 digits are saved.</div>
+            </div>
+            ${gcList.length ? `
+              <div class="item-list">
+                ${gcList.map(g => {
+                  const saved = getGiftCardSavings(g);
+                  const pctOff = safeNum(g.originalValue) > 0 && saved > 0 ? Math.round((saved / safeNum(g.originalValue)) * 100) : 0;
+                  return `
+                    <div class="item-row">
+                      <div class="item-main">
+                        <h3 class="item-title">${escapeHtml(g.brand)}${g.nickname ? ` — ${escapeHtml(g.nickname)}` : ''}</h3>
+                        <div class="item-meta">
+                          <span class="badge">•••• ${escapeHtml(g.last4 || '0000')}</span>
+                          <span class="badge ${g.status === 'Active' ? 'badge-success' : g.status === 'Empty' ? 'badge-danger' : 'badge-amber'}">${escapeHtml(g.status)}</span>
+                          <span class="badge badge-accent">${escapeHtml(getCruiseLabel(g.cruiseId))}</span>
+                          ${saved > 0 ? `<span class="badge badge-success">Saved ${formatCurrency(saved)} (${pctOff}% off)</span>` : ''}
+                        </div>
+                        ${g.notes ? `<div style="font-size:0.78rem; color:var(--text-secondary); margin-top:4px;">${escapeHtml(g.notes)}</div>` : ''}
+                      </div>
+                      <div class="item-right">
+                        <div class="item-amount">${formatCurrency(g.balance)}</div>
+                        <div style="font-size:0.73rem; color:var(--text-muted);" class="tabular">Face ${formatCurrency(g.originalValue)}${safeNum(g.purchasePrice) > 0 && saved > 0 ? ` · Paid ${formatCurrency(g.purchasePrice)}` : ''}</div>
+                        <div class="btn-row">
+                          <button type="button" class="btn btn-secondary btn-sm" data-action="edit-gc" data-id="${escapeHtml(g.id)}">Edit</button>
+                          <button type="button" class="btn btn-danger btn-sm" data-action="del-gc" data-id="${escapeHtml(g.id)}">Delete</button>
+                        </div>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            ` : `<div class="empty-state">No gift cards in this scope yet.</div>`}
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <h2 class="card-title mb-2">Physical Cash Log</h2>
+              ${cashList.length ? `
+                <div class="item-list">
+                  ${cashList.map(ca => `
+                    <div class="item-row">
+                      <div class="item-main">
+                        <h3 class="item-title">${escapeHtml(ca.label)}</h3>
+                        <div class="item-meta">
+                          <span>${formatDisplayDate(ca.date)}</span>
+                          <span class="badge badge-teal">${escapeHtml(getCruiseLabel(ca.cruiseId))}</span>
+                        </div>
+                        ${ca.notes ? `<div style="font-size:0.77rem; color:var(--text-secondary); margin-top:3px;">${escapeHtml(ca.notes)}</div>` : ''}
+                      </div>
+                      <div class="item-right">
+                        <div class="item-amount">${formatCurrency(ca.amount)}</div>
+                        <div class="btn-row">
+                          <button type="button" class="btn btn-secondary btn-sm" data-action="edit-cash" data-id="${escapeHtml(ca.id)}">Edit</button>
+                          <button type="button" class="btn btn-danger btn-sm" data-action="del-cash" data-id="${escapeHtml(ca.id)}">Delete</button>
+                        </div>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : `<div class="empty-state">No cash entries logged in this scope.</div>`}
+            </div>
+
+            <div class="card">
+              <h2 class="card-title mb-2">Card &amp; Payment Log</h2>
+              ${payList.length ? `
+                <div class="item-list">
+                  ${payList.map(py => `
+                    <div class="item-row">
+                      <div class="item-main">
+                        <h3 class="item-title">${escapeHtml(py.label)}</h3>
+                        <div class="item-meta">
+                          <span>${formatDisplayDate(py.date)}</span>
+                          <span class="badge">${escapeHtml(py.method)}</span>
+                          <span class="badge badge-accent">${escapeHtml(getCruiseLabel(py.cruiseId))}</span>
+                        </div>
+                        ${py.notes ? `<div style="font-size:0.77rem; color:var(--text-secondary); margin-top:3px;">${escapeHtml(py.notes)}</div>` : ''}
+                      </div>
+                      <div class="item-right">
+                        <div class="item-amount">${formatCurrency(py.amount)}</div>
+                        <div class="btn-row">
+                          <button type="button" class="btn btn-secondary btn-sm" data-action="edit-pay" data-id="${escapeHtml(py.id)}">Edit</button>
+                          <button type="button" class="btn btn-danger btn-sm" data-action="del-pay" data-id="${escapeHtml(py.id)}">Delete</button>
+                        </div>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : `<div class="empty-state">No payments logged for this cruise yet.</div>`}
+            </div>
+          </div>
+        `;
+
+        document.getElementById('btn-add-gc').addEventListener('click', () => openGiftCardModal(null));
+        document.getElementById('btn-add-cash').addEventListener('click', () => openCashModal(null));
+        document.getElementById('btn-add-pay').addEventListener('click', () => openPaymentModal(null));
+        el.querySelectorAll('[data-scope]').forEach(btn => btn.addEventListener('click', () => { fundsScope = btn.dataset.scope; renderFundsView(); }));
+        el.querySelectorAll('[data-action="edit-gc"]').forEach(b => b.addEventListener('click', () => openGiftCardModal(b.dataset.id)));
+        el.querySelectorAll('[data-action="del-gc"]').forEach(b => b.addEventListener('click', () => {
+          const item = state.giftCards.find(x => x.id === b.dataset.id);
+          if (!item) return;
+          openConfirmModal('Delete Gift Card', `Remove ${item.brand} (•••• ${item.last4})?`, 'Delete Card', () => {
+            state.giftCards = state.giftCards.filter(x => x.id !== item.id);
+            saveState(); renderFundsView(); showToast('Gift card deleted', 'success');
+          });
+        }));
+        el.querySelectorAll('[data-action="edit-cash"]').forEach(b => b.addEventListener('click', () => openCashModal(b.dataset.id)));
+        el.querySelectorAll('[data-action="del-cash"]').forEach(b => b.addEventListener('click', () => {
+          const item = state.cashEntries.find(x => x.id === b.dataset.id);
+          if (!item) return;
+          openConfirmModal('Delete Cash Entry', `Remove "${item.label}" (${formatCurrency(item.amount)})?`, 'Delete Entry', () => {
+            state.cashEntries = state.cashEntries.filter(x => x.id !== item.id);
+            saveState(); renderFundsView(); showToast('Cash entry deleted', 'success');
+          });
+        }));
+        el.querySelectorAll('[data-action="edit-pay"]').forEach(b => b.addEventListener('click', () => openPaymentModal(b.dataset.id)));
+        el.querySelectorAll('[data-action="del-pay"]').forEach(b => b.addEventListener('click', () => {
+          const item = state.payments.find(x => x.id === b.dataset.id);
+          if (!item) return;
+          openConfirmModal('Delete Payment', `Remove "${item.label}" (${formatCurrency(item.amount)})?`, 'Delete Payment', () => {
+            state.payments = state.payments.filter(x => x.id !== item.id);
+            saveState(); renderFundsView(); showToast('Payment deleted', 'success');
+          });
+        }));
+      }
+
+      /* =========================================================
+         View 5: Packing List (Independent Per Cruise)
+         ========================================================= */
+      function renderPackingView() {
+        const el = document.getElementById('view-packing');
+        const cruise = getActiveCruise();
+        const m = computeCruiseMetrics(cruise, false);
+        const searchLower = packingSearch.trim().toLowerCase();
+        const otherCruises = state.cruises.filter(c => c.id !== cruise.id);
+
+        const filtered = cruise.packingItems.filter(p => {
+          if (packingCategoryFilter !== 'All' && p.category !== packingCategoryFilter) return false;
+          if (searchLower && !p.text.toLowerCase().includes(searchLower) && !p.category.toLowerCase().includes(searchLower)) return false;
+          return true;
+        });
+
+        el.innerHTML = `
+          <div class="card-header">
+            <div>
+              <h1 style="margin:0; font-size:1.38rem; font-weight:800;">Packing List</h1>
+              <p class="card-subtitle">${escapeHtml(cruise.name)} · Starred items sync to this cruise's Dashboard Quick Checklist</p>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-add-pack">+ Add Item</button>
+              <button type="button" class="btn btn-teal btn-sm" id="btn-load-template">5-Day Tropical Essentials</button>
+              ${otherCruises.length ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-copy-packing">Copy from Cruise</button>` : ''}
+            </div>
+          </div>
+
+          <div class="card mb-3">
+            <div class="progress-wrap mb-2">
+              <div class="progress-meta"><span>Packed (${m.packPct}%)</span><span>${m.packDone} of ${m.packTotal} packed</span></div>
+              <div class="progress-track"><div class="progress-fill green" style="width:${m.packPct}%;"></div></div>
+            </div>
+            <input type="search" class="input" id="pack-search-input" placeholder="Search packing items..." value="${escapeHtml(packingSearch)}" aria-label="Search packing items">
+          </div>
+
+          <div class="filter-bar">
+            ${['All', ...PACKING_CATEGORIES].map(cat => `<button type="button" class="chip ${packingCategoryFilter === cat ? 'active' : ''}" data-pack-cat="${escapeHtml(cat)}">${escapeHtml(cat)}</button>`).join('')}
+          </div>
+
+          <div class="item-list">
+            ${filtered.length ? filtered.map(p => `
+              <div class="item-row ${p.packed ? 'checked' : ''}" style="align-items:center;">
+                <label style="display:flex; align-items:center; gap:10px; flex:1; min-width:0; cursor:pointer;">
+                  <input type="checkbox" style="width:19px; height:19px; accent-color:var(--accent); flex-shrink:0;" data-toggle-pack="${escapeHtml(p.id)}" ${p.packed ? 'checked' : ''}>
+                  <span style="min-width:0;">
+                    <span class="item-title ${p.packed ? 'strike' : ''}" style="display:block;">${escapeHtml(p.text)}</span>
+                    <span class="item-meta">
+                      <span class="badge">${escapeHtml(p.category)}</span>
+                      ${p.quick ? '<span class="badge badge-amber">★ Quick Checklist</span>' : ''}
+                    </span>
+                  </span>
+                </label>
+                <div class="btn-row" style="flex-shrink:0;">
+                  <button type="button" class="btn btn-secondary btn-sm" data-action="edit-pack" data-id="${escapeHtml(p.id)}">Edit</button>
+                  <button type="button" class="btn btn-danger btn-sm" data-action="del-pack" data-id="${escapeHtml(p.id)}">Delete</button>
+                </div>
+              </div>
+            `).join('') : `<div class="empty-state">No packing items match. Add one or load the 5-Day Tropical Essentials template!</div>`}
+          </div>
+        `;
+
+        document.getElementById('btn-add-pack').addEventListener('click', () => openPackingModal(null));
+        document.getElementById('btn-load-template').addEventListener('click', () => {
+          const existing = new Set(cruise.packingItems.map(p => p.text.toLowerCase()));
+          let added = 0;
+          TROPICAL_5DAY_TEMPLATE.forEach(tpl => {
+            if (!existing.has(tpl.text.toLowerCase())) {
+              cruise.packingItems.push({ id: uid('p'), text: tpl.text, category: tpl.category, packed: false, quick: tpl.quick });
+              added++;
+            }
+          });
+          saveState(); renderPackingView();
+          showToast(added ? `Added ${added} essentials to ${cruise.name}!` : 'All template items already present', 'success');
+        });
+        const copyBtn = document.getElementById('btn-copy-packing');
+        if (copyBtn) copyBtn.addEventListener('click', openCopyPackingModal);
+
+        const searchEl = document.getElementById('pack-search-input');
+        searchEl.addEventListener('input', () => {
+          packingSearch = searchEl.value;
+          const pos = searchEl.selectionStart;
+          renderPackingView();
+          const newEl = document.getElementById('pack-search-input');
+          if (newEl) { newEl.focus(); newEl.setSelectionRange(pos, pos); }
+        });
+        el.querySelectorAll('[data-pack-cat]').forEach(btn => btn.addEventListener('click', () => { packingCategoryFilter = btn.dataset.packCat; renderPackingView(); }));
+        el.querySelectorAll('[data-toggle-pack]').forEach(cb => cb.addEventListener('change', () => {
+          const item = cruise.packingItems.find(x => x.id === cb.dataset.togglePack);
+          if (item) { item.packed = cb.checked; saveState(); renderPackingView(); }
+        }));
+        el.querySelectorAll('[data-action="edit-pack"]').forEach(b => b.addEventListener('click', () => openPackingModal(b.dataset.id)));
+        el.querySelectorAll('[data-action="del-pack"]').forEach(b => b.addEventListener('click', () => {
+          const item = cruise.packingItems.find(x => x.id === b.dataset.id);
+          if (!item) return;
+          openConfirmModal('Delete Packing Item', `Remove "${item.text}"?`, 'Delete Item', () => {
+            cruise.packingItems = cruise.packingItems.filter(x => x.id !== item.id);
+            saveState(); renderPackingView(); showToast('Packing item deleted', 'success');
+          });
+        }));
+      }
+
+      /* =========================================================
+         View 6: Ports, Milestones, Confirmation Vault & Helper
+         ========================================================= */
+      function renderExtrasView() {
+        const el = document.getElementById('view-extras');
+        const cruise = getActiveCruise();
+        const chatMsgs = getCruiseChat(cruise);
+        const dc = cruise.drinkCalc || defaultDrinkCalc(cruise);
+        const drinkRes = computeDrinkBreakEven(dc);
+
+        el.innerHTML = `
+          <div class="card-header">
+            <div>
+              <h1 style="margin:0; font-size:1.38rem; font-weight:800;">Ports, Vault &amp; Helper</h1>
+              <p class="card-subtitle">${escapeHtml(cruise.name)} · Everything scoped independently to this trip</p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-edit-details">Edit Trip &amp; Vault</button>
+          </div>
+
+          <div class="grid-2 mb-3">
+            <!-- Confirmation Vault (Non-Sensitive Only) -->
+            <div class="card">
+              <div class="card-header" style="margin-bottom:10px;">
+                <div>
+                  <h2 class="card-title">Quick Notes &amp; Confirmation Vault</h2>
+                  <p class="card-subtitle">Non-sensitive trip details only (never passwords or card numbers)</p>
+                </div>
+              </div>
+              <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:10px; font-size:0.84rem;">
+                <div><span class="text-muted" style="font-size:0.69rem; font-weight:700; display:block;">RESERVATION #</span><strong>${escapeHtml(cruise.reservation || 'Not set')}</strong></div>
+                <div><span class="text-muted" style="font-size:0.69rem; font-weight:700; display:block;">CABIN / DECK</span><strong>${escapeHtml(cruise.cabin || 'TBD')}${cruise.deck ? ` · Deck ${escapeHtml(cruise.deck)}` : ''}</strong></div>
+                <div><span class="text-muted" style="font-size:0.69rem; font-weight:700; display:block;">DINING TIME</span><strong>${escapeHtml(cruise.diningTime || 'Not set')}</strong></div>
+                <div><span class="text-muted" style="font-size:0.69rem; font-weight:700; display:block;">MUSTER STATION</span><strong>${escapeHtml(cruise.musterStation || 'On boarding')}</strong></div>
+                <div style="grid-column:1/-1;"><span class="text-muted" style="font-size:0.69rem; font-weight:700; display:block;">PARKING / ARRIVAL NOTE</span><strong>${escapeHtml(cruise.parkingNote || 'Not set')}</strong></div>
+              </div>
+              ${cruise.notes ? `<div class="mt-3" style="font-size:0.83rem; color:var(--text-secondary); background:var(--surface-alt); padding:10px 12px; border-radius:8px;">${escapeHtml(cruise.notes)}</div>` : ''}
+            </div>
+
+            <!-- Checkable Pre-Cruise Milestone Timeline -->
+            <div class="card">
+              <div class="card-header" style="margin-bottom:10px;">
+                <div>
+                  <h2 class="card-title">Pre-Cruise Milestone Checklist</h2>
+                  <p class="card-subtitle">Auto-calculated from ${formatDisplayDate(cruise.sailDate)}</p>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-add-milestone">+ Milestone</button>
+              </div>
+              <div class="stack" style="gap:7px;">
+                ${cruise.milestones.map(ms => `
+                  <div class="check-row" style="justify-content:space-between;">
+                    <label style="display:flex; align-items:center; gap:9px; flex:1; min-width:0; cursor:pointer;">
+                      <input type="checkbox" data-ms-toggle="${escapeHtml(ms.id)}" ${ms.done ? 'checked' : ''}>
+                      <span class="check-label ${ms.done ? 'done' : ''}">${escapeHtml(ms.label)}</span>
+                    </label>
+                    <span class="badge badge-amber">${formatDisplayDate(ms.dueDate)}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+
+          <!-- Port Day Cards & Excursion Checklist -->
+          <div class="card mb-3">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Port Days &amp; Excursion Checklist</h2>
+                <p class="card-subtitle">Day-by-day plan with optional one-tap budget linking</p>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-add-stop">+ Add Day / Port</button>
+            </div>
+            ${cruise.itinerary.length ? `
+              <div class="grid-2">
+                ${cruise.itinerary.map(st => {
+                  const typeLabel = (STOP_TYPES.find(t => t.value === st.type) || {}).label || 'Port Day';
+                  return `
+                    <article class="port-card ${escapeHtml(st.type || 'port')}">
+                      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+                        <div style="min-width:0;">
+                          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:4px;">
+                            <span class="badge badge-accent">${escapeHtml(st.day)}</span>
+                            <span class="badge">${escapeHtml(typeLabel)}</span>
+                            ${st.allAboard ? `<span class="badge badge-amber">All Aboard ${escapeHtml(st.allAboard)}</span>` : ''}
+                          </div>
+                          <h3 class="item-title">${escapeHtml(st.port)}</h3>
+                          <div class="card-subtitle">${escapeHtml(st.times || 'Time TBD')}</div>
+                        </div>
+                        <div class="btn-row" style="flex-shrink:0;">
+                          <button type="button" class="btn btn-secondary btn-sm" data-action="edit-stop" data-id="${escapeHtml(st.id)}">Edit</button>
+                          <button type="button" class="btn btn-danger btn-sm" data-action="del-stop" data-id="${escapeHtml(st.id)}">Del</button>
+                        </div>
+                      </div>
+                      ${st.excursionName ? `
+                        <div style="margin-top:9px; padding:8px 10px; background:var(--surface-alt); border-radius:8px; font-size:0.81rem;">
+                          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+                            <strong>${escapeHtml(st.excursionName)}</strong>
+                            <span class="badge ${st.excursionStatus === 'Paid' ? 'badge-success' : st.excursionStatus === 'Booked' ? 'badge-teal' : 'badge-amber'}">${escapeHtml(st.excursionStatus)}</span>
+                          </div>
+                          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:4px; flex-wrap:wrap;">
+                            <span class="tabular">Cost: <strong>${formatCurrency(st.excursionCost)}</strong></span>
+                            ${st.excursionCost > 0 ? (st.linkedBudgetId
+                              ? `<span class="badge badge-success">Linked to Budget</span>`
+                              : `<button type="button" class="btn btn-teal btn-sm" data-action="link-excursion" data-id="${escapeHtml(st.id)}">+ Add to Budget</button>`
+                            ) : ''}
+                          </div>
+                        </div>
+                      ` : ''}
+                      ${st.notes ? `<p style="margin:7px 0 0; font-size:0.8rem; color:var(--text-secondary);">${escapeHtml(st.notes)}</p>` : ''}
+                    </article>
+                  `;
+                }).join('')}
+              </div>
+            ` : `<div class="empty-state">No itinerary stops added yet for ${escapeHtml(cruise.name)}.</div>`}
+          </div>
+
+          <!-- Drink Package Break-Even Estimator (Per Cruise!) -->
+          <div class="card mb-3">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Drink Package Break-Even Estimator</h2>
+                <p class="card-subtitle">Pure client-side math comparing Carnival CHEERS! / daily package vs. pay-as-you-go (saved per cruise)</p>
+              </div>
+            </div>
+            <div class="form-grid form-grid-3 mb-3">
+              <div class="field"><label for="dc-pkg">Package $/day</label><input id="dc-pkg" type="number" step="0.01" class="input" value="${dc.packageDaily}"></div>
+              <div class="field"><label for="dc-grat">Gratuity %</label><input id="dc-grat" type="number" step="1" class="input" value="${dc.gratPct}"></div>
+              <div class="field"><label for="dc-days">Cruise Days</label><input id="dc-days" type="number" min="1" step="1" class="input" value="${dc.days}"></div>
+              <div class="field"><label for="dc-cocktails">Cocktails/day</label><input id="dc-cocktails" type="number" min="0" step="1" class="input" value="${dc.avgCocktails}"></div>
+              <div class="field"><label for="dc-cocktail-p">Avg Cocktail $</label><input id="dc-cocktail-p" type="number" min="0" step="0.25" class="input" value="${dc.cocktailPrice}"></div>
+              <div class="field"><label for="dc-cruisers">Adults (21+)</label><input id="dc-cruisers" type="number" min="1" step="1" class="input" value="${dc.cruisers}"></div>
+              <div class="field"><label for="dc-beers">Beers/day</label><input id="dc-beers" type="number" min="0" step="1" class="input" value="${dc.avgBeers}"></div>
+              <div class="field"><label for="dc-beer-p">Avg Beer $</label><input id="dc-beer-p" type="number" min="0" step="0.25" class="input" value="${dc.beerPrice}"></div>
+              <div class="field"><label for="dc-spec">Coffee/Soda/day</label><input id="dc-spec" type="number" min="0" step="1" class="input" value="${dc.avgSpecialty}"></div>
+            </div>
+            <div class="notice-box ${drinkRes.diff >= 0 ? 'green' : 'amber'}" id="drink-result-box">
+              <div>
+                <strong>${drinkRes.diff >= 0 ? `Package Saves ~${formatCurrency(drinkRes.diff)}` : `Pay-As-You-Go Saves ~${formatCurrency(Math.abs(drinkRes.diff))}`}</strong><br>
+                Package total (w/ ${dc.gratPct}% grat): <strong>${formatCurrency(drinkRes.pkgTotal)}</strong> (${formatCurrency(drinkRes.pkgPerPersonDay)}/person/day) ·
+                Pay-as-you-go estimate: <strong>${formatCurrency(drinkRes.alaCarteTotal)}</strong> ·
+                Break-even: ~<strong>${drinkRes.breakEvenCocktails} cocktails/day</strong>.
+              </div>
+            </div>
+          </div>
+
+          <!-- Offline Local Cruise Helper -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Local Cruise Helper <span class="badge badge-success" style="margin-left:6px;">100% Offline</span></h2>
+                <p class="card-subtitle">Answers scoped specifically to ${escapeHtml(cruise.name)} — zero API keys</p>
+              </div>
+            </div>
+            <div class="filter-bar">
+              <button type="button" class="chip" data-helper-q="How much is left to save?">Budget math</button>
+              <button type="button" class="chip" data-helper-q="What's my monthly savings pace?">Savings pace</button>
+              <button type="button" class="chip" data-helper-q="Carnival cruise tips">Carnival tips</button>
+              <button type="button" class="chip" data-helper-q="What's left to pack?">Packing status</button>
+              <button type="button" class="chip" data-helper-q="When is final payment due?">Final payment</button>
+            </div>
+            <div class="helper-chat" id="helper-chat">
+              ${chatMsgs.map(msg => `<div class="msg ${msg.role === 'user' ? 'msg-user' : 'msg-bot'}">${escapeHtml(msg.text)}</div>`).join('')}
+            </div>
+            <form class="helper-input-row" id="helper-form">
+              <input type="text" class="input" id="helper-input" placeholder="Ask about ${escapeHtml(cruise.name)}..." aria-label="Ask Local Cruise Helper">
+              <button type="submit" class="btn btn-primary">Ask</button>
+            </form>
+          </div>
+        `;
+
+        const chat = document.getElementById('helper-chat');
+        if (chat) chat.scrollTop = chat.scrollHeight;
+
+        document.getElementById('btn-edit-details').addEventListener('click', () => openCruiseModal(cruise.id));
+        document.getElementById('btn-add-milestone').addEventListener('click', openMilestoneModal);
+        document.getElementById('btn-add-stop').addEventListener('click', () => openStopModal(null));
+
+        el.querySelectorAll('input[data-ms-toggle]').forEach(cb => cb.addEventListener('change', () => {
+          const ms = cruise.milestones.find(x => x.id === cb.dataset.msToggle);
+          if (ms) { ms.done = cb.checked; saveState(); renderExtrasView(); }
+        }));
+
+        el.querySelectorAll('[data-action="edit-stop"]').forEach(b => b.addEventListener('click', () => openStopModal(b.dataset.id)));
+        el.querySelectorAll('[data-action="del-stop"]').forEach(b => b.addEventListener('click', () => {
+          const st = cruise.itinerary.find(x => x.id === b.dataset.id);
+          if (!st) return;
+          openConfirmModal('Delete Stop', `Remove "${st.day} — ${st.port}" from ${cruise.name}?`, 'Delete Stop', () => {
+            cruise.itinerary = cruise.itinerary.filter(x => x.id !== st.id);
+            saveState(); renderExtrasView(); showToast('Stop deleted', 'success');
+          });
+        }));
+        el.querySelectorAll('[data-action="link-excursion"]').forEach(b => b.addEventListener('click', () => {
+          const st = cruise.itinerary.find(x => x.id === b.dataset.id);
+          if (!st || !st.excursionName || st.linkedBudgetId) return;
+          const newB = {
+            id: uid('b'),
+            title: `${st.excursionName} (${st.port})`,
+            category: 'Excursions',
+            target: safeNum(st.excursionCost),
+            paid: st.excursionStatus === 'Paid' ? safeNum(st.excursionCost) : 0,
+            dueDate: cruise.finalPaymentDate || cruise.sailDate || '',
+            notes: `Linked from ${st.day}`,
+            linkedStopId: st.id
+          };
+          cruise.budgetItems.push(newB);
+          st.linkedBudgetId = newB.id;
+          saveState(); renderExtrasView();
+          showToast('Excursion added to Goal Planner!', 'success');
+        }));
+
+        // Live drink calculator binding
+        const dcIds = ['dc-pkg', 'dc-grat', 'dc-days', 'dc-cocktails', 'dc-cocktail-p', 'dc-cruisers', 'dc-beers', 'dc-beer-p', 'dc-spec'];
+        dcIds.forEach(id => {
+          const inp = document.getElementById(id);
+          if (!inp) return;
+          inp.addEventListener('input', () => {
+            cruise.drinkCalc = {
+              packageDaily: safeNum(document.getElementById('dc-pkg').value),
+              gratPct: safeNum(document.getElementById('dc-grat').value),
+              days: Math.max(1, safeNum(document.getElementById('dc-days').value)),
+              avgCocktails: Math.max(0, safeNum(document.getElementById('dc-cocktails').value)),
+              cocktailPrice: Math.max(0, safeNum(document.getElementById('dc-cocktail-p').value)),
+              cruisers: Math.max(1, safeNum(document.getElementById('dc-cruisers').value)),
+              avgBeers: Math.max(0, safeNum(document.getElementById('dc-beers').value)),
+              beerPrice: Math.max(0, safeNum(document.getElementById('dc-beer-p').value)),
+              avgSpecialty: Math.max(0, safeNum(document.getElementById('dc-spec').value)),
+              specialtyPrice: 4.50
+            };
+            saveState();
+            const r = computeDrinkBreakEven(cruise.drinkCalc);
+            const box = document.getElementById('drink-result-box');
+            box.className = `notice-box ${r.diff >= 0 ? 'green' : 'amber'}`;
+            box.innerHTML = `<div>
+              <strong>${r.diff >= 0 ? `Package Saves ~${formatCurrency(r.diff)}` : `Pay-As-You-Go Saves ~${formatCurrency(Math.abs(r.diff))}`}</strong><br>
+              Package total (w/ ${cruise.drinkCalc.gratPct}% grat): <strong>${formatCurrency(r.pkgTotal)}</strong> (${formatCurrency(r.pkgPerPersonDay)}/person/day) ·
+              Pay-as-you-go estimate: <strong>${formatCurrency(r.alaCarteTotal)}</strong> ·
+              Break-even: ~<strong>${r.breakEvenCocktails} cocktails/day</strong>.
+            </div>`;
+          });
+        });
+
+        el.querySelectorAll('[data-helper-q]').forEach(btn => btn.addEventListener('click', () => handleHelperQuestion(btn.dataset.helperQ)));
+        document.getElementById('helper-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const inp = document.getElementById('helper-input');
+          const q = inp.value.trim();
+          if (!q) return;
+          inp.value = '';
+          handleHelperQuestion(q);
+        });
+      }
+
+      function handleHelperQuestion(raw) {
+        const q = raw.toLowerCase();
+        const cruise = getActiveCruise();
+        const m = computeCruiseMetrics(cruise, fundsScope !== 'cruise_only');
+        const msgs = getCruiseChat(cruise);
+        let reply = '';
+
+        if (q.includes('budget') || q.includes('left') || q.includes('remain') || q.includes('cost') || q.includes('owe')) {
+          reply = `For "${cruise.name}": goal is ${formatCurrency(m.totalTarget)}. Paid: ${formatCurrency(m.totalPaidBudget)}. Remaining: ${formatCurrency(m.remainingGoal)}. Available funds (${fundsScope === 'cruise_only' ? 'this cruise only' : 'incl. shared pool'}): ${formatCurrency(m.availableToSpend)}.`;
+        } else if (q.includes('month') || q.includes('pace') || q.includes('save')) {
+          reply = m.stillNeeded <= 0
+            ? `"${cruise.name}" is already 100% covered by paid + assigned funds!`
+            : m.monthsLeft
+              ? `Save ${formatCurrency(m.monthlyPace)}/month over ${m.monthsLeft} month(s) to cover the remaining ${formatCurrency(m.stillNeeded)} by ${formatDisplayDate(m.deadlineStr)}.`
+              : `Add a future Final Payment or Sail Date to compute your monthly savings pace.`;
+        } else if (q.includes('pack') || q.includes('checklist')) {
+          const unpacked = cruise.packingItems.filter(p => !p.packed).map(p => p.text);
+          reply = unpacked.length
+            ? `"${cruise.name}" packing: ${m.packDone}/${m.packTotal} packed (${m.packPct}%). Next: ${unpacked.slice(0, 4).join(', ')}${unpacked.length > 4 ? ` (+${unpacked.length - 4} more)` : ''}.`
+            : `All ${m.packTotal} packing items for "${cruise.name}" are checked off!`;
+        } else if (q.includes('final') || q.includes('payment') || q.includes('due') || q.includes('countdown') || q.includes('when')) {
+          const cd = getCountdownParts(cruise.sailDate, new Date());
+          reply = `"${cruise.name}" (${cruise.ship || 'Ship TBD'}) sails ${formatDisplayDate(cruise.sailDate)}${cd.status === 'future' ? ` (${cd.days.toLocaleString('en-US')} days away)` : ''}. Final payment: ${formatDisplayDate(cruise.finalPaymentDate)}.`;
+        } else if (q.includes('carnival') || q.includes('tip') || q.includes('breeze') || q.includes('hack')) {
+          reply = `Top Carnival tips: 1) Do e-Muster right on embarkation. 2) Pack a non-surge USB hub (surge protectors are banned). 3) Heavy-duty magnetic hooks work on cabin walls. 4) Carry-on allows 12 sealed cans of soda/non-alcoholic drinks per guest & 1 wine bottle (750ml) per adult 21+. 5) Apply discounted Carnival gift cards online before sailing for Sail & Sign credit.`;
+        } else {
+          reply = `Scoped to "${cruise.name}": ${formatCurrency(m.totalPaidBudget)} paid of ${formatCurrency(m.totalTarget)}, ${m.packDone}/${m.packTotal} packed, ${m.msDone}/${m.msTotal} milestones done. Ask about "budget left", "monthly pace", "final payment", "packing status", or "Carnival tips".`;
+        }
+
+        msgs.push({ role: 'user', text: raw });
+        msgs.push({ role: 'bot', text: reply });
+        if (msgs.length > 24) helperChatByCruise[cruise.id] = msgs.slice(-24);
+        renderExtrasView();
+      }
+
+      /* =========================================================
+         View 7: Sync & Data
+         ========================================================= */
+      function renderDataView() {
+        const el = document.getElementById('view-data');
+        const cruise = getActiveCruise();
+
+        el.innerHTML = `
+          <div class="card-header">
+            <div>
+              <h1 style="margin:0; font-size:1.38rem; font-weight:800;">Sync &amp; Data</h1>
+              <p class="card-subtitle">Multi-cruise backups, CSV export, print summary &amp; local-only privacy</p>
+            </div>
+          </div>
+
+          <div class="grid-2 mb-3">
+            <div class="card">
+              <h2 class="card-title mb-2">Backup &amp; Restore (JSON)</h2>
+              <p class="card-subtitle mb-3">Saves all cruises (active &amp; archived), milestones, port excursions, gift card discounts, cash &amp; payments. Also imports v1/legacy single-cruise Vercel backups!</p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary" id="btn-export-json-file">Download JSON</button>
+                <button type="button" class="btn btn-secondary" id="btn-export-json-modal">Copy JSON Text</button>
+                <button type="button" class="btn btn-teal" id="btn-import-json-modal">Import JSON</button>
+              </div>
+              <div class="mt-3">
+                <label class="field">
+                  <span style="font-size:0.78rem; font-weight:700; color:var(--text-secondary);">Load backup file:</span>
+                  <input type="file" id="input-import-file" accept=".json,application/json" class="input" style="padding:7px;">
+                </label>
+              </div>
+            </div>
+
+            <div class="card">
+              <h2 class="card-title mb-2">Export &amp; Print (${escapeHtml(cruise.name)})</h2>
+              <p class="card-subtitle mb-3">Exports only the currently active cruise so your spreadsheets and PDFs stay focused.</p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary" id="btn-export-csv">Export Budget CSV</button>
+                <button type="button" class="btn btn-primary" id="btn-print-summary">Print / Save PDF Summary</button>
+              </div>
+              <div class="mt-3 text-muted" style="font-size:0.79rem;">
+                Active trip: <strong>${escapeHtml(cruise.name)}</strong> (${cruise.budgetItems.length} budget, ${cruise.packingItems.length} packing, ${cruise.itinerary.length} stops).
+              </div>
+            </div>
+          </div>
+
+          <div class="notice-box amber mb-3">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+            <div><strong>Honest Local-Only Privacy Notice:</strong> Zero servers, zero analytics, zero API keys, and zero external CDNs. Data lives only in this browser's <code>localStorage</code>. Back up with JSON regularly, and never enter full gift card numbers, PINs, or passwords.</div>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title mb-2">Reset &amp; Maintenance</h2>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary" id="btn-reset-demo">Reset to Demo Starter Data</button>
+              <button type="button" class="btn btn-danger" id="btn-clear-all">Clear All Data on Device</button>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('btn-export-json-file').addEventListener('click', () => {
+          const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url; a.download = `cruise-organizer-v2-backup-${getLocalISODate()}.json`;
+          document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+          showToast('JSON backup downloaded', 'success');
+        });
+
+        document.getElementById('btn-export-json-modal').addEventListener('click', () => {
+          const json = JSON.stringify(state, null, 2);
+          openModal({
+            title: 'Export JSON Backup',
+            bodyHtml: `<textarea class="textarea" id="export-json-ta" readonly style="min-height:240px; font-family:monospace; font-size:0.78rem;">${escapeHtml(json)}</textarea>`,
+            footerHtml: `<button type="button" class="btn btn-secondary" id="btn-close-exp">Close</button><button type="button" class="btn btn-primary" id="btn-copy-exp">Copy to Clipboard</button>`,
+            onOpen: () => {
+              document.getElementById('btn-close-exp').addEventListener('click', closeModal);
+              document.getElementById('btn-copy-exp').addEventListener('click', () => {
+                const ta = document.getElementById('export-json-ta'); ta.select();
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                  navigator.clipboard.writeText(ta.value).then(() => showToast('Copied!', 'success')).catch(() => { try { document.execCommand('copy'); } catch (e) {} showToast('Copied!', 'success'); });
+                } else {
+                  try { document.execCommand('copy'); } catch (e) {} showToast('Copied!', 'success');
+                }
+              });
+            }
+          });
+        });
+
+        document.getElementById('btn-import-json-modal').addEventListener('click', () => {
+          openModal({
+            title: 'Import JSON Backup',
+            bodyHtml: `<p class="card-subtitle mb-2">Paste a multi-cruise v2/v3 backup or legacy single-cruise Vercel backup:</p>
+              <textarea class="textarea" id="import-json-ta" style="min-height:210px; font-family:monospace; font-size:0.78rem;"></textarea>
+              <div id="import-err" class="text-danger mt-2" style="font-size:0.82rem; display:none;"></div>`,
+            footerHtml: `<button type="button" class="btn btn-secondary" id="btn-imp-cancel">Cancel</button><button type="button" class="btn btn-primary" id="btn-imp-apply">Import Backup</button>`,
+            onOpen: () => {
+              document.getElementById('btn-imp-cancel').addEventListener('click', closeModal);
+              document.getElementById('btn-imp-apply').addEventListener('click', () => {
+                try {
+                  state = normalizeState(JSON.parse(document.getElementById('import-json-ta').value.trim()));
+                  saveState(); closeModal(); renderCurrentView();
+                  showToast(`Imported ${state.cruises.length} cruise(s)!`, 'success');
+                } catch (err) {
+                  const errEl = document.getElementById('import-err');
+                  errEl.textContent = 'Invalid JSON format. Please check and try again.'; errEl.style.display = 'block';
+                }
+              });
+            }
+          });
+        });
+
+        document.getElementById('input-import-file').addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try { state = normalizeState(JSON.parse(String(reader.result))); saveState(); renderCurrentView(); showToast(`Loaded ${state.cruises.length} cruise(s)!`, 'success'); }
+            catch (err) { showToast('Invalid JSON file', 'error'); }
+          };
+          reader.readAsText(file);
+        });
+
+        document.getElementById('btn-export-csv').addEventListener('click', () => {
+          const rows = [['Cruise', 'Item', 'Category', 'Target', 'Paid', 'Remaining', 'Due Date', 'Notes']];
+          cruise.budgetItems.forEach(b => rows.push([cruise.name, b.title, b.category, safeNum(b.target).toFixed(2), safeNum(b.paid).toFixed(2), Math.max(0, safeNum(b.target) - safeNum(b.paid)).toFixed(2), b.dueDate || '', b.notes || '']));
+          const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+          const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a'); a.href = url;
+          a.download = `${cruise.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-budget.csv`;
+          document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+          showToast('Budget CSV downloaded', 'success');
+        });
+
+        document.getElementById('btn-print-summary').addEventListener('click', () => { switchTab('dashboard'); setTimeout(() => window.print(), 200); });
+        document.getElementById('btn-reset-demo').addEventListener('click', () => {
+          openConfirmModal('Reset to Demo Starter Data', 'Restore the clean High School Graduation Trip starter data?', 'Reset Demo', () => {
+            state = createDefaultState(); helperChatByCruise = {}; saveState(); renderCurrentView(); showToast('Reset to starter demo data', 'success');
+          });
+        });
+        document.getElementById('btn-clear-all').addEventListener('click', () => {
+          openConfirmModal('Clear All Data on Device', 'Permanently clear all cruises, funds, and packing lists from this browser?', 'Clear Everything', () => {
+            const blankId = uid('cruise');
+            state = { version: 3, activeCruiseId: blankId, cruises: [normalizeCruise({ id: blankId, name: 'My First Cruise', line: 'Carnival Cruise Line' }, 0)], giftCards: [], cashEntries: [], payments: [] };
+            helperChatByCruise = {}; saveState(); renderCurrentView(); showToast('Device data cleared', 'success');
+          });
+        });
+      }
+
+      /* =========================================================
+         Modals
+         ========================================================= */
+      function openCruiseModal(cruiseId) {
+        const editing = cruiseId ? state.cruises.find(c => c.id === cruiseId) : null;
+        let selectedAccent = editing ? editing.colorAccent : ACCENT_KEYS[state.cruises.length % ACCENT_KEYS.length];
+        openModal({
+          title: editing ? 'Edit Cruise & Vault' : 'Add New Cruise',
+          bodyHtml: `
+            <form class="form-grid form-grid-2">
+              <div class="field" style="grid-column:1/-1;"><label for="cf-name">Cruise Name *</label><input id="cf-name" class="input" placeholder="e.g., Debbie's Birthday Cruise" value="${escapeHtml(editing ? editing.name : '')}"></div>
+              <div class="field" style="grid-column:1/-1;">
+                <label>Color Accent Theme</label>
+                <div class="color-picker-row" id="cf-colors">
+                  ${ACCENT_KEYS.map(k => `<button type="button" class="color-swatch ${selectedAccent === k ? 'selected' : ''}" data-color="${k}" title="${escapeHtml(ACCENT_THEMES[k].name)}" style="background:${ACCENT_THEMES[k].light};"></button>`).join('')}
+                </div>
+              </div>
+              <div class="field"><label for="cf-line">Cruise Line</label><input id="cf-line" class="input" value="${escapeHtml(editing ? editing.line : 'Carnival Cruise Line')}"></div>
+              <div class="field"><label for="cf-ship">Ship Name</label><input id="cf-ship" class="input" value="${escapeHtml(editing ? editing.ship : '')}"></div>
+              <div class="field"><label for="cf-sail">Sail Date</label><input id="cf-sail" type="date" class="input" value="${escapeHtml(editing ? editing.sailDate : '')}"></div>
+              <div class="field"><label for="cf-ret">Return Date</label><input id="cf-ret" type="date" class="input" value="${escapeHtml(editing ? editing.returnDate : '')}"></div>
+              <div class="field"><label for="cf-port">Departure Port</label><input id="cf-port" class="input" value="${escapeHtml(editing ? editing.departurePort : '')}"></div>
+              <div class="field"><label for="cf-fp">Final Payment Due</label><input id="cf-fp" type="date" class="input" value="${escapeHtml(editing ? editing.finalPaymentDate : '')}"></div>
+              <div class="field"><label for="cf-res">Reservation # (Non-sensitive)</label><input id="cf-res" class="input" value="${escapeHtml(editing ? editing.reservation : '')}"></div>
+              <div class="field"><label for="cf-cabin">Cabin #</label><input id="cf-cabin" class="input" value="${escapeHtml(editing ? editing.cabin : '')}"></div>
+              <div class="field"><label for="cf-deck">Deck</label><input id="cf-deck" class="input" value="${escapeHtml(editing ? editing.deck : '')}"></div>
+              <div class="field"><label for="cf-dining">Dining Time</label><input id="cf-dining" class="input" value="${escapeHtml(editing ? editing.diningTime : '')}"></div>
+              <div class="field"><label for="cf-muster">Muster Station</label><input id="cf-muster" class="input" value="${escapeHtml(editing ? editing.musterStation : '')}"></div>
+              <div class="field"><label for="cf-parking">Parking Note</label><input id="cf-parking" class="input" value="${escapeHtml(editing ? editing.parkingNote : '')}"></div>
+              <div class="field" style="grid-column:1/-1;"><label for="cf-notes">Trip Notes</label><textarea id="cf-notes" class="textarea">${escapeHtml(editing ? editing.notes : '')}</textarea></div>
+            </form>
+          `,
+          footerHtml: `<button type="button" class="btn btn-secondary" id="cf-cancel">Cancel</button><button type="button" class="btn btn-primary" id="cf-save">${editing ? 'Save Changes' : 'Create Cruise'}</button>`,
+          onOpen: () => {
+            document.querySelectorAll('#cf-colors .color-swatch').forEach(sw => {
+              sw.addEventListener('click', () => {
+                selectedAccent = sw.dataset.color;
+                document.querySelectorAll('#cf-colors .color-swatch').forEach(x => x.classList.toggle('selected', x === sw));
+              });
+            });
+            document.getElementById('cf-cancel').addEventListener('click', closeModal);
+            document.getElementById('cf-save').addEventListener('click', () => {
+              const name = document.getElementById('cf-name').value.trim();
+              if (!name) { showToast('Enter a cruise name', 'error'); return; }
+              const sailDate = document.getElementById('cf-sail').value;
+              const finalPaymentDate = document.getElementById('cf-fp').value;
+              const payload = {
+                name,
+                colorAccent: selectedAccent,
+                line: document.getElementById('cf-line').value.trim(),
+                ship: document.getElementById('cf-ship').value.trim(),
+                sailDate,
+                returnDate: document.getElementById('cf-ret').value,
+                departurePort: document.getElementById('cf-port').value.trim(),
+                finalPaymentDate,
+                reservation: document.getElementById('cf-res').value.trim(),
+                cabin: document.getElementById('cf-cabin').value.trim(),
+                deck: document.getElementById('cf-deck').value.trim(),
+                diningTime: document.getElementById('cf-dining').value.trim(),
+                musterStation: document.getElementById('cf-muster').value.trim(),
+                parkingNote: document.getElementById('cf-parking').value.trim(),
+                notes: document.getElementById('cf-notes').value.trim()
+              };
+              if (editing) {
+                Object.assign(editing, payload);
+                showToast('Cruise updated', 'success');
+              } else {
+                const nc = normalizeCruise(Object.assign({ id: uid('cruise'), budgetItems: [], packingItems: [], itinerary: [], milestones: buildDefaultMilestones(sailDate, finalPaymentDate) }, payload), state.cruises.length);
+                state.cruises.push(nc);
+                state.activeCruiseId = nc.id;
+                showToast('New cruise created!', 'success');
+              }
+              saveState(); closeModal(); renderCurrentView();
+            });
+          }
+        });
+      }
+
+      function duplicateCruise(cruiseId) {
+        const src = state.cruises.find(c => c.id === cruiseId);
+        if (!src) return;
+        const copy = JSON.parse(JSON.stringify(src));
+        copy.id = uid('cruise');
+        copy.name = `${src.name} (Copy)`;
+        copy.archived = false;
+        copy.colorAccent = ACCENT_KEYS[(state.cruises.length) % ACCENT_KEYS.length];
+        copy.budgetItems = copy.budgetItems.map(b => Object.assign({}, b, { id: uid('b'), paid: 0, linkedStopId: '' }));
+        copy.packingItems = copy.packingItems.map(p => Object.assign({}, p, { id: uid('p'), packed: false }));
+        copy.milestones = copy.milestones.map(ms => Object.assign({}, ms, { id: uid('ms'), done: false }));
+        copy.itinerary = copy.itinerary.map(st => Object.assign({}, st, { id: uid('it'), linkedBudgetId: '' }));
+        state.cruises.push(copy);
+        state.activeCruiseId = copy.id;
+        saveState(); renderCurrentView(); showToast('Cruise duplicated independently!', 'success');
+      }
+
+      function confirmDeleteCruise(cruiseId) {
+        if (state.cruises.length <= 1) { showToast('You need at least one cruise', 'error'); return; }
+        const c = state.cruises.find(x => x.id === cruiseId);
+        if (!c) return;
+        openConfirmModal('Delete Cruise', `Delete "${c.name}"? Assigned gift cards & cash will safely move to your Shared Pool.`, 'Delete Cruise', () => {
+          state.giftCards.forEach(g => { if (g.cruiseId === c.id) g.cruiseId = 'shared'; });
+          state.cashEntries.forEach(ca => { if (ca.cruiseId === c.id) ca.cruiseId = 'shared'; });
+          state.cruises = state.cruises.filter(x => x.id !== c.id);
+          if (state.activeCruiseId === c.id) state.activeCruiseId = state.cruises[0].id;
+          delete helperChatByCruise[c.id];
+          saveState(); renderCurrentView(); showToast('Cruise deleted (funds moved to Shared Pool)', 'success');
+        });
+      }
+
+      function openBudgetModal(itemId) {
+        const cruise = getActiveCruise();
+        const editing = itemId ? cruise.budgetItems.find(b => b.id === itemId) : null;
+        openModal({
+          title: editing ? 'Edit Budget Item' : 'Add Budget Item',
+          bodyHtml: `<form class="form-grid form-grid-2">
+            <div class="field" style="grid-column:1/-1;"><label for="bf-title">Item Name *</label><input id="bf-title" class="input" value="${escapeHtml(editing ? editing.title : '')}"></div>
+            <div class="field"><label for="bf-cat">Category</label><select id="bf-cat" class="select">${BUDGET_CATEGORIES.map(c => `<option value="${escapeHtml(c)}" ${(editing ? editing.category : 'Fare') === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}</select></div>
+            <div class="field"><label for="bf-due">Due Date</label><input id="bf-due" type="date" class="input" value="${escapeHtml(editing ? editing.dueDate : '')}"></div>
+            <div class="field"><label for="bf-target">Target ($)</label><input id="bf-target" type="number" min="0" step="0.01" class="input" value="${editing ? editing.target : ''}"></div>
+            <div class="field"><label for="bf-paid">Paid ($)</label><input id="bf-paid" type="number" min="0" step="0.01" class="input" value="${editing ? editing.paid : '0'}"></div>
+            <div class="field" style="grid-column:1/-1;"><label for="bf-notes">Notes</label><textarea id="bf-notes" class="textarea">${escapeHtml(editing ? editing.notes : '')}</textarea></div>
+          </form>`,
+          footerHtml: `<button type="button" class="btn btn-secondary" id="bf-cancel">Cancel</button><button type="button" class="btn btn-primary" id="bf-save">${editing ? 'Save Changes' : 'Add Item'}</button>`,
+          onOpen: () => {
+            document.getElementById('bf-cancel').addEventListener('click', closeModal);
+            document.getElementById('bf-save').addEventListener('click', () => {
+              const title = document.getElementById('bf-title').value.trim();
+              if (!title) { showToast('Enter an item name', 'error'); return; }
+              const data = { title, category: document.getElementById('bf-cat').value, target: Math.max(0, safeNum(document.getElementById('bf-target').value)), paid: Math.max(0, safeNum(document.getElementById('bf-paid').value)), dueDate: document.getElementById('bf-due').value, notes: document.getElementById('bf-notes').value.trim() };
+              if (editing) { Object.assign(editing, data); showToast('Budget item updated', 'success'); }
+              else { cruise.budgetItems.push(Object.assign({ id: uid('b') }, data)); showToast('Budget item added', 'success'); }
+              saveState(); closeModal(); renderCurrentView();
+            });
+          }
+        });
+      }
+
+      function cruiseOptionsHtml(selectedId) {
+        return `<option value="shared" ${selectedId === 'shared' ? 'selected' : ''}>Shared / Unassigned Pool</option>` +
+          state.cruises.map(c => `<option value="${escapeHtml(c.id)}" ${selectedId === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('');
+      }
+
+      function openGiftCardModal(gcId) {
+        const editing = gcId ? state.giftCards.find(g => g.id === gcId) : null;
+        openModal({
+          title: editing ? 'Edit Gift Card' : 'Add Gift Card (Safe Mode)',
+          bodyHtml: `<div class="notice-box mb-3"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg><div>Enter <strong>ONLY the last 4 digits</strong> — never full numbers or PINs.</div></div>
+          <form class="form-grid form-grid-2">
+            <div class="field"><label for="gc-brand">Brand *</label><input id="gc-brand" class="input" value="${escapeHtml(editing ? editing.brand : 'Carnival Gift Card')}"></div>
+            <div class="field"><label for="gc-nick">Nickname</label><input id="gc-nick" class="input" placeholder="e.g., AARP 10% Off" value="${escapeHtml(editing ? editing.nickname : '')}"></div>
+            <div class="field"><label for="gc-last4">Last 4 Digits Only *</label><input id="gc-last4" class="input" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="1234" value="${escapeHtml(editing ? editing.last4 : '')}"><span class="field-hint">Strictly 4 digits</span></div>
+            <div class="field"><label for="gc-status">Status</label><select id="gc-status" class="select">${GC_STATUSES.map(s => `<option value="${escapeHtml(s)}" ${(editing ? editing.status : 'Active') === s ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('')}</select></div>
+            <div class="field"><label for="gc-orig">Face / Original Value ($)</label><input id="gc-orig" type="number" min="0" step="0.01" class="input" value="${editing ? editing.originalValue : ''}"></div>
+            <div class="field"><label for="gc-paid-p">Purchase Price Paid ($)</label><input id="gc-paid-p" type="number" min="0" step="0.01" class="input" placeholder="For discount savings" value="${editing ? editing.purchasePrice : ''}"></div>
+            <div class="field"><label for="gc-bal">Current Balance ($)</label><input id="gc-bal" type="number" min="0" step="0.01" class="input" value="${editing ? editing.balance : ''}"></div>
+            <div class="field"><label for="gc-cruise">Assigned Cruise</label><select id="gc-cruise" class="select">${cruiseOptionsHtml(editing ? editing.cruiseId : state.activeCruiseId)}</select></div>
+            <div class="field" style="grid-column:1/-1;"><label for="gc-notes">Notes</label><textarea id="gc-notes" class="textarea">${escapeHtml(editing ? editing.notes : '')}</textarea></div>
+          </form>`,
+          footerHtml: `<button type="button" class="btn btn-secondary" id="gc-cancel">Cancel</button><button type="button" class="btn btn-primary" id="gc-save">${editing ? 'Save Card' : 'Add Card'}</button>`,
+          onOpen: () => {
+            const last4Input = document.getElementById('gc-last4');
+            last4Input.addEventListener('input', () => { last4Input.value = last4Input.value.replace(/\D/g, '').slice(0, 4); });
+            document.getElementById('gc-cancel').addEventListener('click', closeModal);
+            document.getElementById('gc-save').addEventListener('click', () => {
+              const brand = document.getElementById('gc-brand').value.trim();
+              const last4 = last4Input.value.replace(/\D/g, '');
+              if (!brand) { showToast('Enter a card brand', 'error'); return; }
+              if (last4.length !== 4) { showToast('Enter exactly 4 digits', 'error'); return; }
+              const bal = Math.max(0, safeNum(document.getElementById('gc-bal').value));
+              const origRaw = document.getElementById('gc-orig').value;
+              const orig = origRaw !== '' ? Math.max(0, safeNum(origRaw)) : bal;
+              const paidRaw = document.getElementById('gc-paid-p').value;
+              const pp = paidRaw !== '' ? Math.max(0, safeNum(paidRaw)) : orig;
+              const data = { brand, nickname: document.getElementById('gc-nick').value.trim(), last4, originalValue: orig, purchasePrice: pp, balance: bal, status: document.getElementById('gc-status').value, cruiseId: document.getElementById('gc-cruise').value, notes: document.getElementById('gc-notes').value.trim() };
+              if (editing) { Object.assign(editing, data); showToast('Gift card updated', 'success'); }
+              else { state.giftCards.push(Object.assign({ id: uid('gc') }, data)); showToast('Gift card saved safely', 'success'); }
+              saveState(); closeModal(); renderCurrentView();
+            });
+          }
+        });
+      }
+
+      function openCashModal(cashId) {
+        const editing = cashId ? state.cashEntries.find(c => c.id === cashId) : null;
+        openModal({
+          title: editing ? 'Edit Cash Entry' : 'Add Cash Entry',
+          bodyHtml: `<form class="form-grid form-grid-2">
+            <div class="field" style="grid-column:1/-1;"><label for="ca-label">Label *</label><input id="ca-label" class="input" value="${escapeHtml(editing ? editing.label : '')}"></div>
+            <div class="field"><label for="ca-amt">Amount ($)</label><input id="ca-amt" type="number" min="0" step="0.01" class="input" value="${editing ? editing.amount : ''}"></div>
+            <div class="field"><label for="ca-date">Date (Local)</label><input id="ca-date" type="date" class="input" value="${escapeHtml(editing ? editing.date : getLocalISODate())}"></div>
+            <div class="field" style="grid-column:1/-1;"><label for="ca-cruise">Assigned Cruise</label><select id="ca-cruise" class="select">${cruiseOptionsHtml(editing ? editing.cruiseId : state.activeCruiseId)}</select></div>
+            <div class="field" style="grid-column:1/-1;"><label for="ca-notes">Notes</label><textarea id="ca-notes" class="textarea">${escapeHtml(editing ? editing.notes : '')}</textarea></div>
+          </form>`,
+          footerHtml: `<button type="button" class="btn btn-secondary" id="ca-cancel">Cancel</button><button type="button" class="btn btn-primary" id="ca-save">${editing ? 'Save Entry' : 'Add Cash'}</button>`,
+          onOpen: () => {
+            document.getElementById('ca-cancel').addEventListener('click', closeModal);
+            document.getElementById('ca-save').addEventListener('click', () => {
+              const label = document.getElementById('ca-label').value.trim();
+              if (!label) { showToast('Enter a label', 'error'); return; }
+              const data = { label, amount: Math.max(0, safeNum(document.getElementById('ca-amt').value)), date: document.getElementById('ca-date').value || getLocalISODate(), cruiseId: document.getElementById('ca-cruise').value, notes: document.getElementById('ca-notes').value.trim() };
+              if (editing) { Object.assign(editing, data); showToast('Cash entry updated', 'success'); }
+              else { state.cashEntries.push(Object.assign({ id: uid('ca') }, data)); showToast('Cash entry added', 'success'); }
+              saveState(); closeModal(); renderCurrentView();
+            });
+          }
+        });
+      }
+
+      function openPaymentModal(payId) {
+        const editing = payId ? state.payments.find(p => p.id === payId) : null;
+        openModal({
+          title: editing ? 'Edit Payment' : 'Add Payment Log',
+          bodyHtml: `<form class="form-grid form-grid-2">
+            <div class="field" style="grid-column:1/-1;"><label for="py-label">Description *</label><input id="py-label" class="input" value="${escapeHtml(editing ? editing.label : '')}"></div>
+            <div class="field"><label for="py-amt">Amount ($)</label><input id="py-amt" type="number" min="0" step="0.01" class="input" value="${editing ? editing.amount : ''}"></div>
+            <div class="field"><label for="py-method">Method</label><input id="py-method" class="input" value="${escapeHtml(editing ? editing.method : 'Credit Card')}"></div>
+            <div class="field"><label for="py-date">Date (Local)</label><input id="py-date" type="date" class="input" value="${escapeHtml(editing ? editing.date : getLocalISODate())}"></div>
+            <div class="field"><label for="py-cruise">Cruise</label><select id="py-cruise" class="select">${state.cruises.map(c => `<option value="${escapeHtml(c.id)}" ${(editing ? editing.cruiseId : state.activeCruiseId) === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}</select></div>
+            <div class="field" style="grid-column:1/-1;"><label for="py-notes">Notes</label><textarea id="py-notes" class="textarea">${escapeHtml(editing ? editing.notes : '')}</textarea></div>
+          </form>`,
+          footerHtml: `<button type="button" class="btn btn-secondary" id="py-cancel">Cancel</button><button type="button" class="btn btn-primary" id="py-save">${editing ? 'Save Payment' : 'Log Payment'}</button>`,
+          onOpen: () => {
+            document.getElementById('py-cancel').addEventListener('click', closeModal);
+            document.getElementById('py-save').addEventListener('click', () => {
+              const label = document.getElementById('py-label').value.trim();
+              if (!label) { showToast('Enter a description', 'error'); return; }
+              const data = { label, amount: Math.max(0, safeNum(document.getElementById('py-amt').value)), method: document.getElementById('py-method').value.trim() || 'Card', date: document.getElementById('py-date').value || getLocalISODate(), cruiseId: document.getElementById('py-cruise').value, notes: document.getElementById('py-notes').value.trim() };
+              if (editing) { Object.assign(editing, data); showToast('Payment updated', 'success'); }
+              else { state.payments.push(Object.assign({ id: uid('pay') }, data)); showToast('Payment logged', 'success'); }
+              saveState(); closeModal(); renderCurrentView();
+            });
+          }
+        });
+      }
+
+      function openPackingModal(itemId) {
+        const cruise = getActiveCruise();
+        const editing = itemId ? cruise.packingItems.find(p => p.id === itemId) : null;
+        openModal({
+          title: editing ? 'Edit Packing Item' : 'Add Packing Item',
+          bodyHtml: `<form class="form-grid">
+            <div class="field"><label for="pk-text">Item Description *</label><input id="pk-text" class="input" value="${escapeHtml(editing ? editing.text : '')}"></div>
+            <div class="field"><label for="pk-cat">Category</label><select id="pk-cat" class="select">${PACKING_CATEGORIES.map(c => `<option value="${escapeHtml(c)}" ${(editing ? editing.category : 'Documents') === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}</select></div>
+            <label style="display:flex; align-items:center; gap:8px; font-size:0.86rem; font-weight:600; cursor:pointer;"><input type="checkbox" id="pk-quick" style="width:18px; height:18px; accent-color:var(--accent);" ${editing && editing.quick ? 'checked' : ''}> Show in Dashboard Quick Checklist</label>
+          </form>`,
+          footerHtml: `<button type="button" class="btn btn-secondary" id="pk-cancel">Cancel</button><button type="button" class="btn btn-primary" id="pk-save">${editing ? 'Save Item' : 'Add Item'}</button>`,
+          onOpen: () => {
+            document.getElementById('pk-cancel').addEventListener('click', closeModal);
+            document.getElementById('pk-save').addEventListener('click', () => {
+              const text = document.getElementById('pk-text').value.trim();
+              if (!text) { showToast('Enter an item name', 'error'); return; }
+              const data = { text, category: document.getElementById('pk-cat').value, quick: document.getElementById('pk-quick').checked };
+              if (editing) { Object.assign(editing, data); showToast('Packing item updated', 'success'); }
+              else { cruise.packingItems.push(Object.assign({ id: uid('p'), packed: false }, data)); showToast('Packing item added', 'success'); }
+              saveState(); closeModal(); renderCurrentView();
+            });
+          }
+        });
+      }
+
+      function openCopyPackingModal() {
+        const cruise = getActiveCruise();
+        const others = state.cruises.filter(c => c.id !== cruise.id);
+        if (!others.length) return;
+        openModal({
+          title: 'Copy Packing List from Another Cruise',
+          bodyHtml: `<div class="field"><label for="cp-src">Source Cruise</label><select id="cp-src" class="select">${others.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${c.packingItems.length} items)</option>`).join('')}</select></div>`,
+          footerHtml: `<button type="button" class="btn btn-secondary" id="cp-cancel">Cancel</button><button type="button" class="btn btn-primary" id="cp-do">Copy Items</button>`,
+          onOpen: () => {
+            document.getElementById('cp-cancel').addEventListener('click', closeModal);
+            document.getElementById('cp-do').addEventListener('click', () => {
+              const src = state.cruises.find(c => c.id === document.getElementById('cp-src').value);
+              if (!src) return;
+              const existing = new Set(cruise.packingItems.map(p => p.text.toLowerCase()));
+              let added = 0;
+              src.packingItems.forEach(p => { if (!existing.has(p.text.toLowerCase())) { cruise.packingItems.push({ id: uid('p'), text: p.text, category: p.category, packed: false, quick: p.quick }); added++; } });
+              saveState(); closeModal(); renderPackingView();
+              showToast(added ? `Copied ${added} items!` : 'All items already exist', 'success');
+            });
+          }
+        });
+      }
+
+      function openMilestoneModal() {
+        const cruise = getActiveCruise();
+        openModal({
+          title: 'Add Custom Milestone',
+          bodyHtml: `<form class="form-grid">
+            <div class="field"><label for="ms-lbl">Milestone *</label><input id="ms-lbl" class="input" placeholder="e.g., Book airport shuttle"></div>
+            <div class="field"><label for="ms-date">Target Date</label><input id="ms-date" type="date" class="input" value="${escapeHtml(getLocalISODate())}"></div>
+          </form>`,
+          footerHtml: `<button type="button" class="btn btn-secondary" id="ms-cancel">Cancel</button><button type="button" class="btn btn-primary" id="ms-save">Add Milestone</button>`,
+          onOpen: () => {
+            document.getElementById('ms-cancel').addEventListener('click', closeModal);
+            document.getElementById('ms-save').addEventListener('click', () => {
+              const label = document.getElementById('ms-lbl').value.trim();
+              if (!label) { showToast('Enter a milestone', 'error'); return; }
+              cruise.milestones.push({ id: uid('ms'), label, dueDate: document.getElementById('ms-date').value, offsetDays: null, done: false });
+              saveState(); closeModal(); renderExtrasView(); showToast('Milestone added', 'success');
+            });
+          }
+        });
+      }
+
+      function openStopModal(stopId) {
+        const cruise = getActiveCruise();
+        const editing = stopId ? cruise.itinerary.find(s => s.id === stopId) : null;
+        openModal({
+          title: editing ? 'Edit Port / Day Card' : 'Add Port / Day Card',
+          bodyHtml: `<form class="form-grid form-grid-2">
+            <div class="field"><label for="st-day">Day *</label><input id="st-day" class="input" placeholder="Day 3" value="${escapeHtml(editing ? editing.day : '')}"></div>
+            <div class="field"><label for="st-type">Day Type</label><select id="st-type" class="select">${STOP_TYPES.map(t => `<option value="${t.value}" ${(editing ? editing.type : 'port') === t.value ? 'selected' : ''}>${t.label}</option>`).join('')}</select></div>
+            <div class="field" style="grid-column:1/-1;"><label for="st-port">Port / Location *</label><input id="st-port" class="input" placeholder="Cozumel, Mexico" value="${escapeHtml(editing ? editing.port : '')}"></div>
+            <div class="field"><label for="st-times">Dock / Sea Times</label><input id="st-times" class="input" placeholder="8:00 AM – 4:00 PM" value="${escapeHtml(editing ? editing.times : '')}"></div>
+            <div class="field"><label for="st-aboard">All Aboard Time</label><input id="st-aboard" class="input" placeholder="3:30 PM" value="${escapeHtml(editing ? editing.allAboard : '')}"></div>
+            <div class="field" style="grid-column:1/-1;"><label for="st-exc-name">Excursion Name (Optional)</label><input id="st-exc-name" class="input" placeholder="e.g., Snorkel & Beach Break" value="${escapeHtml(editing ? editing.excursionName : '')}"></div>
+            <div class="field"><label for="st-exc-cost">Excursion Cost ($)</label><input id="st-exc-cost" type="number" min="0" step="0.01" class="input" value="${editing ? editing.excursionCost : '0'}"></div>
+            <div class="field"><label for="st-exc-stat">Excursion Status</label><select id="st-exc-stat" class="select">${EXCURSION_STATUSES.map(s => `<option value="${s}" ${(editing ? editing.excursionStatus : 'None') === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+            <div class="field" style="grid-column:1/-1;"><label for="st-notes">Notes</label><textarea id="st-notes" class="textarea">${escapeHtml(editing ? editing.notes : '')}</textarea></div>
+          </form>`,
+          footerHtml: `<button type="button" class="btn btn-secondary" id="st-cancel">Cancel</button><button type="button" class="btn btn-primary" id="st-save">${editing ? 'Save Day' : 'Add Day'}</button>`,
+          onOpen: () => {
+            document.getElementById('st-cancel').addEventListener('click', closeModal);
+            document.getElementById('st-save').addEventListener('click', () => {
+              const day = document.getElementById('st-day').value.trim();
+              const port = document.getElementById('st-port').value.trim();
+              if (!day || !port) { showToast('Enter Day and Port', 'error'); return; }
+              const data = {
+                day, port,
+                type: document.getElementById('st-type').value,
+                times: document.getElementById('st-times').value.trim(),
+                allAboard: document.getElementById('st-aboard').value.trim(),
+                excursionName: document.getElementById('st-exc-name').value.trim(),
+                excursionCost: Math.max(0, safeNum(document.getElementById('st-exc-cost').value)),
+                excursionStatus: document.getElementById('st-exc-stat').value,
+                notes: document.getElementById('st-notes').value.trim()
+              };
+              if (editing) { Object.assign(editing, data); showToast('Day updated', 'success'); }
+              else { cruise.itinerary.push(Object.assign({ id: uid('it'), linkedBudgetId: '' }, data)); showToast('Day added', 'success'); }
+              saveState(); closeModal(); renderExtrasView();
+            });
+          }
+        });
+      }
+
+      function openMobileMoreSheet() {
+        openModal({
+          title: 'More Tools',
+          bodyHtml: `<div class="sheet-menu">
+            <button type="button" class="sheet-option" id="more-go-extras">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+              <span><strong style="display:block;">Ports, Vault &amp; Helper</strong><span class="card-subtitle">Milestones, excursions, drink calc, offline assistant</span></span>
+            </button>
+            <button type="button" class="sheet-option" id="more-go-data">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.2"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>
+              <span><strong style="display:block;">Sync &amp; Data</strong><span class="card-subtitle">JSON backup, CSV export, Print PDF</span></span>
+            </button>
+          </div>`,
+          footerHtml: `<button type="button" class="btn btn-secondary" id="more-close">Close</button>`,
+          onOpen: () => {
+            document.getElementById('more-close').addEventListener('click', closeModal);
+            document.getElementById('more-go-extras').addEventListener('click', () => { closeModal(); switchTab('extras'); });
+            document.getElementById('more-go-data').addEventListener('click', () => { closeModal(); switchTab('data'); });
+          }
+        });
+      }
+
+      /* =========================================================
+         Init
+         ========================================================= */
+      function initEvents() {
+        document.getElementById('btn-brand-home').addEventListener('click', () => switchTab('trips'));
+        document.getElementById('btn-add-cruise-top').addEventListener('click', () => openCruiseModal(null));
+        document.getElementById('btn-theme-toggle').addEventListener('click', () => {
+          applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+          renderCurrentView();
+        });
+        document.getElementById('cruise-switcher').addEventListener('change', (e) => {
+          state.activeCruiseId = e.target.value;
+          saveState();
+          renderCurrentView();
+        });
+        document.querySelectorAll('.nav-tab').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+        document.querySelectorAll('.m-tab').forEach(btn => btn.addEventListener('click', () => {
+          if (btn.dataset.tab === 'more') openMobileMoreSheet(); else switchTab(btn.dataset.tab);
+        }));
+        document.getElementById('btn-modal-close').addEventListener('click', closeModal);
+        document.getElementById('modal-backdrop').addEventListener('click', (e) => { if (e.target.id === 'modal-backdrop') closeModal(); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+      }
+
+      initTheme();
+      initEvents();
+      renderCurrentView();
+      startCountdownTicker();
+
+      window.__CRUISE_APP_DEBUG__ = {
+        getState: () => state,
+        setState: (s) => { state = normalizeState(s); saveState(); renderCurrentView(); },
+        getLocalISODate,
+        getCountdownParts,
+        formatCurrency,
+        computeCruiseMetrics,
+        getGiftCardSavings,
+        computeDrinkBreakEven,
+        switchTab,
+        getCruiseChat
+      };
+    })();
+  </script>
+</body>
+</html>
