@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Cruise Organizer">
   <meta name="theme-color" content="#0B4F78" id="meta-theme-color">
-  <title>Cruise Organizer — Multi-Trip v2</title>
+  <title>Cruise Organizer — Multi-Trip v2.2</title>
   <style>
     :root {
       --bg: #F2F6FB;
@@ -248,6 +248,7 @@
       .icon-btn { width: 34px; height: 34px; }
     }
 
+    @media (max-width: 400px) { .hide-xs { display: none !important; } }
     @media (max-width: 360px) {
       .brand-text { display: none; }
       .switcher-pill { max-width: 165px; }
@@ -838,6 +839,12 @@
     }
     .trip-card.is-active { box-shadow: var(--shadow-md); }
     .trip-card.is-archived { opacity: 0.86; }
+    .trip-card.is-canceled { opacity: 0.78; }
+    .trip-card.is-canceled .trip-card-title { text-decoration: line-through; color: var(--text-muted); }
+    .badge-status-booked { background: var(--success-soft); color: var(--success-text); border-color: transparent; }
+    .badge-status-looking { background: var(--amber-soft); color: var(--amber); border-color: transparent; }
+    .badge-status-canceled { background: var(--danger-soft); color: var(--danger-text); border-color: transparent; }
+    .badge-status-completed { background: var(--surface-alt); color: var(--text-secondary); border-color: var(--border); }
     .trip-card-add {
       border: 2px dashed var(--border);
       border-top: 2px dashed var(--border);
@@ -973,7 +980,7 @@
         </span>
         <span class="brand-text">
           <span class="brand-title">Cruise Organizer</span>
-          <span class="brand-sub">Multi-Trip v2</span>
+          <span class="brand-sub">Multi-Trip v2.2</span>
         </span>
       </button>
 
@@ -983,6 +990,9 @@
           <label for="cruise-switcher" class="sr-only">Active Cruise</label>
           <select id="cruise-switcher" class="cruise-switcher"></select>
         </div>
+        <button class="icon-btn hide-xs" id="btn-share-top" type="button" title="Share App or Data" aria-label="Share App or Data">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
+        </button>
         <button class="icon-btn" id="btn-add-cruise-top" type="button" title="Add New Cruise" aria-label="Add New Cruise">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
         </button>
@@ -1096,6 +1106,26 @@
       const PACKING_CATEGORIES = ['Documents', 'Clothing', 'Formal & Theme Nights', 'Medical/Personal', 'Electronics', 'Cabin Hacks'];
       const GC_STATUSES = ['Active', 'Partially Used', 'Empty', 'Hold'];
       const EXCURSION_STATUSES = ['None', 'Planned', 'Booked', 'Paid'];
+      const CRUISE_STATUSES = [
+        { value: 'booked', label: 'Booked', short: 'Booked' },
+        { value: 'looking', label: 'Just Looking', short: 'Just Looking' },
+        { value: 'canceled', label: 'Canceled', short: 'Canceled' },
+        { value: 'completed', label: 'Past / Completed', short: 'Completed' }
+      ];
+      function getCruiseStatus(cruise) {
+        const s = cruise && cruise.status;
+        if (s === 'booked' || s === 'looking' || s === 'canceled' || s === 'completed') return s;
+        return (cruise && cruise.archived) ? 'completed' : 'booked';
+      }
+      function getCruiseStatusMeta(status) {
+        return CRUISE_STATUSES.find(x => x.value === status) || CRUISE_STATUSES[0];
+      }
+      function getCruiseStatusBadgeClass(status) {
+        if (status === 'looking') return 'badge-status-looking';
+        if (status === 'canceled') return 'badge-status-canceled';
+        if (status === 'completed') return 'badge-status-completed';
+        return 'badge-status-booked';
+      }
       const STOP_TYPES = [
         { value: 'embark', label: 'Embarkation' },
         { value: 'port', label: 'Port Day' },
@@ -1320,6 +1350,7 @@
           line: 'Carnival Cruise Line',
           ship: 'Carnival Breeze',
           colorAccent: 'ocean',
+          status: 'booked',
           archived: false,
           sailDate: '2028-07-01',
           returnDate: '2028-07-06',
@@ -1392,7 +1423,7 @@
          ========================================================= */
       let state = loadState();
       let activeTab = 'dashboard';
-      let tripsFilter = 'upcoming'; // 'upcoming' | 'archived' | 'all'
+      let tripsFilter = 'all'; // 'all' | 'booked' | 'looking' | 'canceled' | 'completed'
       let budgetCategoryFilter = 'All';
       let packingCategoryFilter = 'All';
       let packingSearch = '';
@@ -1412,10 +1443,94 @@
         return helperChatByCruise[cruise.id];
       }
 
+      function createEmptyState() {
+        const blankId = uid('cruise');
+        return {
+          version: 3,
+          activeCruiseId: blankId,
+          cruises: [
+            normalizeCruise({
+              id: blankId,
+              name: 'My First Cruise',
+              line: 'Carnival Cruise Line',
+              ship: '',
+              colorAccent: 'ocean',
+              status: 'looking',
+              sailDate: '',
+              returnDate: '',
+              notes: 'Welcome! Tap Modify to set your ship, sail date, and status (Booked or Just Looking).'
+            }, 0)
+          ],
+          giftCards: [],
+          cashEntries: [],
+          payments: []
+        };
+      }
+
+      function isFreshModeRequested() {
+        try {
+          const params = new URLSearchParams(window.location ? window.location.search : '');
+          return params.get('new') === '1' || params.get('fresh') === '1';
+        } catch (err) {
+          return false;
+        }
+      }
+
+      function getCleanShareUrl() {
+        const fallback = 'https://bigpopperpop-cyber.github.io/The-crusing-app/?new=1';
+        try {
+          if (typeof location !== 'undefined' && location.origin && location.origin !== 'null' && /^https?:/i.test(location.origin)) {
+            return `${location.origin}${location.pathname}?new=1`;
+          }
+        } catch (err) {}
+        return fallback;
+      }
+
+      function buildSingleCruisePayload(cruiseId) {
+        const c = state.cruises.find(x => x.id === cruiseId) || getActiveCruise();
+        return {
+          version: 3,
+          scope: 'single_cruise',
+          exportedAt: getLocalISODate(),
+          activeCruiseId: c.id,
+          cruises: [JSON.parse(JSON.stringify(c))],
+          giftCards: JSON.parse(JSON.stringify(state.giftCards.filter(g => g.cruiseId === c.id))),
+          cashEntries: JSON.parse(JSON.stringify(state.cashEntries.filter(ca => ca.cruiseId === c.id))),
+          payments: JSON.parse(JSON.stringify(state.payments.filter(p => p.cruiseId === c.id)))
+        };
+      }
+
+      function mergeImportedState(current, incomingRaw) {
+        const incoming = normalizeState(incomingRaw);
+        const merged = JSON.parse(JSON.stringify(current));
+
+        incoming.cruises.forEach(incC => {
+          const idx = merged.cruises.findIndex(x => x.id === incC.id);
+          if (idx >= 0) merged.cruises[idx] = incC;
+          else merged.cruises.push(incC);
+        });
+
+        const mergeById = (arr, incArr) => {
+          incArr.forEach(item => {
+            const idx = arr.findIndex(x => x.id === item.id);
+            if (idx >= 0) arr[idx] = item;
+            else arr.push(item);
+          });
+        };
+        mergeById(merged.giftCards, incoming.giftCards);
+        mergeById(merged.cashEntries, incoming.cashEntries);
+        mergeById(merged.payments, incoming.payments);
+
+        if (incoming.cruises.length === 1) {
+          merged.activeCruiseId = incoming.cruises[0].id;
+        }
+        return normalizeState(merged);
+      }
+
       function loadState() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) return createDefaultState();
+          if (!raw) return isFreshModeRequested() ? createEmptyState() : createDefaultState();
           return normalizeState(JSON.parse(raw));
         } catch (err) {
           return createDefaultState();
@@ -1436,7 +1551,8 @@
           line: String(c.line || ''),
           ship: String(c.ship || ''),
           colorAccent: accent,
-          archived: Boolean(c.archived),
+          status: (['booked', 'looking', 'canceled', 'completed'].includes(c.status) ? c.status : (c.archived ? 'completed' : 'booked')),
+          archived: (c.status ? (c.status === 'completed' || c.status === 'canceled') : Boolean(c.archived)),
           sailDate,
           returnDate: c.returnDate || '',
           departurePort: String(c.departurePort || ''),
@@ -1822,6 +1938,11 @@
         if (!container) return;
         const cruise = getActiveCruise();
         if (!cruise) return;
+        const st = getCruiseStatus(cruise);
+        if (st === 'canceled') {
+          container.innerHTML = `<div class="cd-banner-done">Cruise Canceled</div>`;
+          return;
+        }
         const p = getCountdownParts(cruise.sailDate, new Date());
         if (!p.valid) {
           container.innerHTML = `<div class="cd-banner-done">Set Sail Date</div>`;
@@ -1856,9 +1977,11 @@
       function renderCruiseSwitcherAndStrip() {
         const sel = document.getElementById('cruise-switcher');
         if (sel) {
-          sel.innerHTML = state.cruises.map(c =>
-            `<option value="${escapeHtml(c.id)}" ${c.id === state.activeCruiseId ? 'selected' : ''}>${escapeHtml(c.name)}${c.archived ? ' (Archived)' : ''}</option>`
-          ).join('');
+          sel.innerHTML = state.cruises.map(c => {
+            const st = getCruiseStatus(c);
+            const tag = st === 'looking' ? ' [Just Looking]' : st === 'canceled' ? ' [Canceled]' : st === 'completed' ? ' [Completed]' : '';
+            return `<option value="${escapeHtml(c.id)}" ${c.id === state.activeCruiseId ? 'selected' : ''}>${escapeHtml(c.name)}${tag}</option>`;
+          }).join('');
         }
         applyActiveAccent();
         const strip = document.getElementById('active-context-strip');
@@ -1868,7 +1991,7 @@
             <span class="pill"><span style="width:7px;height:7px;border-radius:99px;background:${getAccentHex(c.colorAccent)};display:inline-block;"></span> ${escapeHtml(c.ship || 'Ship TBD')}</span>
             <span>Viewing: <strong>${escapeHtml(c.name)}</strong></span>
             ${c.sailDate ? `<span>· ${formatDisplayDate(c.sailDate)}</span>` : ''}
-            ${c.archived ? `<span class="badge badge-amber">Archived / Completed</span>` : ''}
+            <span class="badge ${getCruiseStatusBadgeClass(getCruiseStatus(c))}">${escapeHtml(getCruiseStatusMeta(getCruiseStatus(c)).short)}</span>
           `;
         }
       }
@@ -1906,39 +2029,59 @@
       function renderTripsView() {
         const el = document.getElementById('view-trips');
         const pool = computeSharedPoolTotals();
-        const upcomingCount = state.cruises.filter(c => !c.archived).length;
-        const archivedCount = state.cruises.filter(c => c.archived).length;
+
+        const bookedCruises = state.cruises.filter(c => getCruiseStatus(c) === 'booked');
+        const lookingCruises = state.cruises.filter(c => getCruiseStatus(c) === 'looking');
+        const canceledCruises = state.cruises.filter(c => getCruiseStatus(c) === 'canceled');
+        const completedCruises = state.cruises.filter(c => getCruiseStatus(c) === 'completed');
 
         const filteredCruises = state.cruises.filter(c => {
-          if (tripsFilter === 'upcoming') return !c.archived;
-          if (tripsFilter === 'archived') return c.archived;
-          return true;
+          const st = getCruiseStatus(c);
+          if (tripsFilter === 'all') return true;
+          return st === tripsFilter;
         });
 
-        const totalGoals = state.cruises.filter(c => !c.archived).reduce((s, c) => s + computeCruiseMetrics(c, false).totalTarget, 0);
-        const totalPaid = state.cruises.filter(c => !c.archived).reduce((s, c) => s + computeCruiseMetrics(c, false).totalPaidBudget, 0);
+        const bookedGoals = bookedCruises.reduce((s, c) => s + computeCruiseMetrics(c, false).totalTarget, 0);
+        const bookedPaid = bookedCruises.reduce((s, c) => s + computeCruiseMetrics(c, false).totalPaidBudget, 0);
+        const lookingGoals = lookingCruises.reduce((s, c) => s + computeCruiseMetrics(c, false).totalTarget, 0);
 
         const cardsHtml = filteredCruises.map(c => {
           const m = computeCruiseMetrics(c, false);
+          const st = getCruiseStatus(c);
+          const stMeta = getCruiseStatusMeta(st);
           const cd = getCountdownParts(c.sailDate, new Date());
-          const cdBadge = c.archived ? 'Archived'
+          const cdBadge = st === 'canceled' ? 'Canceled'
+            : st === 'completed' ? 'Completed'
             : !cd.valid ? 'No date'
             : cd.status === 'today' ? 'Sailing Today!'
-            : cd.status === 'past' ? `Completed · ${cd.days}d ago`
+            : cd.status === 'past' ? `Sailed ${cd.days}d ago`
             : `${cd.days.toLocaleString('en-US')} days away`;
           const isActive = c.id === state.activeCruiseId;
           const dur = tripDurationDays(c);
           const hex = getAccentHex(c.colorAccent);
 
+          const quickStatusBtn = st === 'looking'
+            ? `<button type="button" class="btn btn-teal btn-sm" data-action="mark-booked" data-id="${escapeHtml(c.id)}">Mark as Booked</button>`
+            : st === 'booked'
+              ? `<button type="button" class="btn btn-secondary btn-sm" data-action="mark-looking" data-id="${escapeHtml(c.id)}">Just Looking</button>`
+              : '';
+
+          const cancelRestoreBtn = st === 'canceled'
+            ? `<button type="button" class="btn btn-teal btn-sm" data-action="restore-cruise" data-id="${escapeHtml(c.id)}">Restore</button>`
+            : st === 'completed'
+              ? `<button type="button" class="btn btn-secondary btn-sm" data-action="restore-cruise" data-id="${escapeHtml(c.id)}">Restore</button>`
+              : `<button type="button" class="btn btn-secondary btn-sm" data-action="cancel-cruise" data-id="${escapeHtml(c.id)}">Cancel</button>`;
+
           return `
-            <article class="trip-card ${isActive ? 'is-active' : ''} ${c.archived ? 'is-archived' : ''}" style="border-top-color:${hex}; ${isActive ? `border-color:${hex};` : ''}">
+            <article class="trip-card ${isActive ? 'is-active' : ''} ${st === 'completed' ? 'is-archived' : ''} ${st === 'canceled' ? 'is-canceled' : ''}" style="border-top-color:${hex}; ${isActive ? `border-color:${hex};` : ''}">
               <div>
                 <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:7px; align-items:center;">
                   ${isActive ? `<span class="badge" style="background:${hex}; color:${document.documentElement.getAttribute('data-theme') === 'dark' ? '#0A111F' : '#FFFFFF'}; border-color:transparent;">Active</span>` : ''}
-                  <span class="badge badge-teal">${escapeHtml(cdBadge)}</span>
+                  <span class="badge ${getCruiseStatusBadgeClass(st)}">${escapeHtml(stMeta.short)}</span>
+                  ${st !== 'canceled' ? `<span class="badge badge-teal">${escapeHtml(cdBadge)}</span>` : ''}
                   ${dur ? `<span class="badge">${dur} Nights</span>` : ''}
                 </div>
-                <h3 style="margin:0; font-size:1.08rem; font-weight:800; line-height:1.25;">${escapeHtml(c.name)}</h3>
+                <h3 class="trip-card-title" style="margin:0; font-size:1.08rem; font-weight:800; line-height:1.25;">${escapeHtml(c.name)}</h3>
                 <p class="card-subtitle">${escapeHtml(c.ship || 'Ship TBD')}${c.line ? ' · ' + escapeHtml(c.line) : ''}</p>
                 <p class="card-subtitle">Sails ${formatDisplayDate(c.sailDate)}${c.departurePort ? ' · ' + escapeHtml(c.departurePort) : ''}</p>
               </div>
@@ -1971,10 +2114,11 @@
 
               <div class="btn-row" style="margin-top:auto; padding-top:4px;">
                 <button type="button" class="btn btn-primary btn-sm" style="background:${hex};" data-action="select-cruise" data-id="${escapeHtml(c.id)}">Open</button>
-                <button type="button" class="btn btn-secondary btn-sm" data-action="edit-cruise" data-id="${escapeHtml(c.id)}">Edit</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-action="edit-cruise" data-id="${escapeHtml(c.id)}">Modify</button>
+                ${quickStatusBtn}
+                ${cancelRestoreBtn}
                 <button type="button" class="btn btn-secondary btn-sm" data-action="dup-cruise" data-id="${escapeHtml(c.id)}">Duplicate</button>
-                <button type="button" class="btn btn-secondary btn-sm" data-action="toggle-archive" data-id="${escapeHtml(c.id)}">${c.archived ? 'Restore' : 'Archive'}</button>
-                ${state.cruises.length > 1 ? `<button type="button" class="btn btn-danger btn-sm" data-action="del-cruise" data-id="${escapeHtml(c.id)}">Delete</button>` : ''}
+                <button type="button" class="btn btn-danger btn-sm" data-action="del-cruise" data-id="${escapeHtml(c.id)}">Delete</button>
               </div>
             </article>
           `;
@@ -1984,21 +2128,21 @@
           <div class="card-header">
             <div>
               <h1 style="margin:0; font-size:1.42rem; font-weight:800; letter-spacing:-0.02em;">All Cruises Overview</h1>
-              <p class="card-subtitle">Each cruise tracks its own countdown, budget, packing, milestones, ports, notes &amp; helper independently.</p>
+              <p class="card-subtitle">Track Booked, Just Looking, Canceled, and Completed trips independently.</p>
             </div>
             <button type="button" class="btn btn-primary" id="btn-add-cruise-overview">+ Add New Cruise</button>
           </div>
 
           <div class="kpi-grid">
             <div class="kpi-card">
-              <div class="kpi-label">Upcoming / Archived</div>
-              <div class="kpi-value">${upcomingCount} <span style="font-size:0.9rem; color:var(--text-muted); font-weight:700;">/ ${archivedCount}</span></div>
-              <div class="kpi-note">Total ${state.cruises.length} cruise${state.cruises.length === 1 ? '' : 's'}</div>
+              <div class="kpi-label">Booked Goals</div>
+              <div class="kpi-value">${formatCurrency(bookedGoals)}</div>
+              <div class="kpi-note">${bookedCruises.length} booked · ${formatCurrency(bookedPaid)} paid</div>
             </div>
             <div class="kpi-card">
-              <div class="kpi-label">Upcoming Goals</div>
-              <div class="kpi-value">${formatCurrency(totalGoals)}</div>
-              <div class="kpi-note">${formatCurrency(totalPaid)} paid</div>
+              <div class="kpi-label">Just Looking</div>
+              <div class="kpi-value">${formatCurrency(lookingGoals)}</div>
+              <div class="kpi-note">${lookingCruises.length} idea${lookingCruises.length === 1 ? '' : 's'} comparing</div>
             </div>
             <div class="kpi-card">
               <div class="kpi-label">Shared Pool</div>
@@ -2013,22 +2157,24 @@
           </div>
 
           <div class="filter-bar">
-            <button type="button" class="chip ${tripsFilter === 'upcoming' ? 'active' : ''}" data-trip-filter="upcoming">Upcoming (${upcomingCount})</button>
-            <button type="button" class="chip ${tripsFilter === 'archived' ? 'active' : ''}" data-trip-filter="archived">Past / Archived (${archivedCount})</button>
             <button type="button" class="chip ${tripsFilter === 'all' ? 'active' : ''}" data-trip-filter="all">All (${state.cruises.length})</button>
+            <button type="button" class="chip ${tripsFilter === 'booked' ? 'active' : ''}" data-trip-filter="booked">Booked (${bookedCruises.length})</button>
+            <button type="button" class="chip ${tripsFilter === 'looking' ? 'active' : ''}" data-trip-filter="looking">Just Looking (${lookingCruises.length})</button>
+            <button type="button" class="chip ${tripsFilter === 'canceled' ? 'active' : ''}" data-trip-filter="canceled">Canceled (${canceledCruises.length})</button>
+            <button type="button" class="chip ${tripsFilter === 'completed' ? 'active' : ''}" data-trip-filter="completed">Past / Archived (${completedCruises.length})</button>
           </div>
 
           <div class="grid-3">
             ${cardsHtml}
-            ${tripsFilter !== 'archived' ? `
+            ${(tripsFilter === 'all' || tripsFilter === 'booked' || tripsFilter === 'looking') ? `
               <button type="button" class="trip-card trip-card-add" id="btn-add-second-slot">
                 <div style="width:44px; height:44px; border-radius:999px; background:var(--accent-soft); color:var(--accent); display:grid; place-items:center; margin-bottom:4px;">
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                 </div>
                 <div style="font-weight:800; font-size:0.98rem;">Add Another Cruise</div>
-                <div class="card-subtitle" style="max-width:230px;">Pick a unique color theme so every trip feels distinct at a glance.</div>
+                <div class="card-subtitle" style="max-width:230px;">Mark as Booked or Just Looking — switch status anytime in one tap.</div>
               </button>
-            ` : (!filteredCruises.length ? `<div class="empty-state" style="grid-column:1/-1;">No archived cruises yet. Archive a completed cruise to preserve its totals separately.</div>` : '')}
+            ` : (!filteredCruises.length ? `<div class="empty-state" style="grid-column:1/-1;">No cruises with this status yet.</div>` : '')}
           </div>
         `;
 
@@ -2048,15 +2194,17 @@
         el.querySelectorAll('[data-action="dup-cruise"]').forEach(btn => {
           btn.addEventListener('click', () => duplicateCruise(btn.dataset.id));
         });
-        el.querySelectorAll('[data-action="toggle-archive"]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            const c = state.cruises.find(x => x.id === btn.dataset.id);
-            if (!c) return;
-            c.archived = !c.archived;
-            saveState();
-            renderTripsView();
-            showToast(c.archived ? `Archived "${c.name}"` : `Restored "${c.name}" to Upcoming`, 'success');
-          });
+        el.querySelectorAll('[data-action="mark-booked"]').forEach(btn => {
+          btn.addEventListener('click', () => setCruiseStatus(btn.dataset.id, 'booked'));
+        });
+        el.querySelectorAll('[data-action="mark-looking"]').forEach(btn => {
+          btn.addEventListener('click', () => setCruiseStatus(btn.dataset.id, 'looking'));
+        });
+        el.querySelectorAll('[data-action="cancel-cruise"]').forEach(btn => {
+          btn.addEventListener('click', () => confirmCancelCruise(btn.dataset.id));
+        });
+        el.querySelectorAll('[data-action="restore-cruise"]').forEach(btn => {
+          btn.addEventListener('click', () => openRestoreCruiseModal(btn.dataset.id));
         });
         el.querySelectorAll('[data-action="del-cruise"]').forEach(btn => {
           btn.addEventListener('click', () => confirmDeleteCruise(btn.dataset.id));
@@ -2099,7 +2247,7 @@
               <div class="hero-eyebrow">
                 <span>${escapeHtml(cruise.line || 'Cruise')}</span>
                 ${dur ? `<span>· ${dur} Nights</span>` : ''}
-                ${cruise.archived ? `<span>· Archived</span>` : ''}
+                <span>· ${escapeHtml(getCruiseStatusMeta(getCruiseStatus(cruise)).label)}</span>
               </div>
               <h1 class="hero-title">${escapeHtml(cruise.name)}</h1>
               <p class="hero-meta">
@@ -2108,7 +2256,16 @@
                 ${cruise.departurePort ? ` · ${escapeHtml(cruise.departurePort)}` : ''}
               </p>
               <div class="btn-row mt-2 no-print">
-                <button type="button" class="btn btn-sm" style="background:rgba(255,255,255,0.2); color:#FFF; border-color:rgba(255,255,255,0.32);" id="hero-edit-cruise">Edit Trip</button>
+                <button type="button" class="btn btn-sm" style="background:rgba(255,255,255,0.2); color:#FFF; border-color:rgba(255,255,255,0.32);" id="hero-edit-cruise">Modify</button>
+                ${getCruiseStatus(cruise) === 'looking'
+                  ? `<button type="button" class="btn btn-sm" style="background:#0F766E; color:#FFF; border-color:rgba(255,255,255,0.38);" id="hero-status-toggle">Mark as Booked</button>`
+                  : getCruiseStatus(cruise) === 'booked'
+                    ? `<button type="button" class="btn btn-sm" style="background:rgba(255,255,255,0.16); color:#FFF; border-color:rgba(255,255,255,0.32);" id="hero-status-toggle">Just Looking</button>`
+                    : ''}
+                ${getCruiseStatus(cruise) === 'canceled' || getCruiseStatus(cruise) === 'completed'
+                  ? `<button type="button" class="btn btn-sm" style="background:#0F766E; color:#FFF; border-color:rgba(255,255,255,0.38);" id="hero-cancel-restore">Restore</button>`
+                  : `<button type="button" class="btn btn-sm" style="background:rgba(255,255,255,0.14); color:#FFF; border-color:rgba(255,255,255,0.32);" id="hero-cancel-restore">Cancel Cruise</button>`}
+                <button type="button" class="btn btn-sm" style="background:rgba(220,38,38,0.82); color:#FFF; border-color:rgba(255,255,255,0.25);" id="hero-delete-cruise">Delete</button>
                 <button type="button" class="btn btn-sm" style="background:rgba(255,255,255,0.2); color:#FFF; border-color:rgba(255,255,255,0.32);" id="hero-all-trips">All Cruises (${state.cruises.length})</button>
               </div>
             </div>
@@ -2249,6 +2406,19 @@
 
         updateCountdownDOM();
         document.getElementById('hero-edit-cruise').addEventListener('click', () => openCruiseModal(cruise.id));
+        const hStatusBtn = document.getElementById('hero-status-toggle');
+        if (hStatusBtn) {
+          hStatusBtn.addEventListener('click', () => setCruiseStatus(cruise.id, getCruiseStatus(cruise) === 'looking' ? 'booked' : 'looking'));
+        }
+        const hCancelBtn = document.getElementById('hero-cancel-restore');
+        if (hCancelBtn) {
+          hCancelBtn.addEventListener('click', () => {
+            const cur = getCruiseStatus(cruise);
+            if (cur === 'canceled' || cur === 'completed') openRestoreCruiseModal(cruise.id);
+            else confirmCancelCruise(cruise.id);
+          });
+        }
+        document.getElementById('hero-delete-cruise').addEventListener('click', () => confirmDeleteCruise(cruise.id));
         document.getElementById('hero-all-trips').addEventListener('click', () => switchTab('trips'));
         document.getElementById('dash-go-budget').addEventListener('click', () => switchTab('budget'));
         document.getElementById('dash-go-packing').addEventListener('click', () => switchTab('packing'));
@@ -2987,32 +3157,169 @@
       /* =========================================================
          View 7: Sync & Data
          ========================================================= */
+      function shareFileOrDownload(payloadObj, filename, shareTitle, shareText) {
+        const json = JSON.stringify(payloadObj, null, 2);
+        const blob = new Blob([json], { type: 'application/json' });
+        const downloadFallback = () => {
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          showToast(`Downloaded ${filename}`, 'success');
+        };
+        try {
+          if (typeof File === 'function' && navigator.canShare && navigator.share) {
+            const file = new File([blob], filename, { type: 'application/json' });
+            if (navigator.canShare({ files: [file] })) {
+              navigator.share({ title: shareTitle, text: shareText, files: [file] })
+                .then(() => showToast('Shared successfully!', 'success'))
+                .catch(err => { if (!err || err.name !== 'AbortError') downloadFallback(); });
+              return;
+            }
+          }
+        } catch (err) {}
+        downloadFallback();
+      }
+
+      function copyTextSafe(text, successMsg) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => {
+            showToast(successMsg || 'Copied!', 'success');
+          }).catch(() => fallbackCopy(text, successMsg));
+        } else {
+          fallbackCopy(text, successMsg);
+        }
+      }
+
+      function fallbackCopy(text, successMsg) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); showToast(successMsg || 'Copied!', 'success'); }
+        catch (err) { showToast('Copy manually from the box', 'error'); }
+        ta.remove();
+      }
+
+      function openSmartImportModal(prefillJson) {
+        openModal({
+          title: 'Import Backup (Merge or Replace)',
+          bodyHtml: `
+            <p class="card-subtitle mb-2">Paste a multi-cruise backup, a single-cruise share file, or a legacy Vercel backup:</p>
+            <textarea class="textarea" id="import-json-ta" style="min-height:190px; font-family:monospace; font-size:0.77rem;" placeholder='{"version":3,"cruises":[...]}'>${escapeHtml(prefillJson || '')}</textarea>
+            <div class="mt-3" style="display:flex; flex-direction:column; gap:8px;">
+              <label class="check-row" style="padding:10px;">
+                <input type="radio" name="imp-mode" value="merge" checked style="width:18px; height:18px; accent-color:var(--accent);">
+                <span class="check-label"><strong>Merge / Add Cruises</strong><span class="card-subtitle" style="display:block;">Adds new cruises or updates matching IDs without wiping other trips.</span></span>
+              </label>
+              <label class="check-row" style="padding:10px;">
+                <input type="radio" name="imp-mode" value="replace" style="width:18px; height:18px; accent-color:var(--danger);">
+                <span class="check-label"><strong>Replace Everything</strong><span class="card-subtitle" style="display:block;">Exact mirror copy (great when syncing devices with a partner).</span></span>
+              </label>
+            </div>
+            <div id="import-err" class="text-danger mt-2" style="font-size:0.82rem; display:none;"></div>
+          `,
+          footerHtml: `
+            <button type="button" class="btn btn-secondary" id="btn-imp-cancel">Cancel</button>
+            <button type="button" class="btn btn-primary" id="btn-imp-apply">Apply Import</button>
+          `,
+          onOpen: () => {
+            document.getElementById('btn-imp-cancel').addEventListener('click', closeModal);
+            document.getElementById('btn-imp-apply').addEventListener('click', () => {
+              const raw = document.getElementById('import-json-ta').value.trim();
+              const modeEl = document.querySelector('input[name="imp-mode"]:checked');
+              const mode = modeEl ? modeEl.value : 'merge';
+              const errEl = document.getElementById('import-err');
+              try {
+                const parsed = JSON.parse(raw);
+                if (mode === 'replace') {
+                  state = normalizeState(parsed);
+                  showToast(`Replaced with ${state.cruises.length} cruise(s)!`, 'success');
+                } else {
+                  state = mergeImportedState(state, parsed);
+                  showToast(`Merged! Now tracking ${state.cruises.length} cruise(s).`, 'success');
+                }
+                saveState();
+                closeModal();
+                renderCurrentView();
+              } catch (err) {
+                errEl.textContent = 'Invalid JSON format. Please check your backup text and try again.';
+                errEl.style.display = 'block';
+              }
+            });
+          }
+        });
+      }
+
       function renderDataView() {
         const el = document.getElementById('view-data');
         const cruise = getActiveCruise();
+        const cleanUrl = getCleanShareUrl();
 
         el.innerHTML = `
           <div class="card-header">
             <div>
-              <h1 style="margin:0; font-size:1.38rem; font-weight:800;">Sync &amp; Data</h1>
-              <p class="card-subtitle">Multi-cruise backups, CSV export, print summary &amp; local-only privacy</p>
+              <h1 style="margin:0; font-size:1.38rem; font-weight:800;">Share, Sync &amp; Data</h1>
+              <p class="card-subtitle">Share a blank copy with friends, share trip data with your partner, or back up everything locally</p>
+            </div>
+          </div>
+
+          <div class="grid-2 mb-3">
+            <!-- Card 1: Share Clean App (Zero Personal Data) -->
+            <div class="card">
+              <div class="card-header" style="margin-bottom:8px;">
+                <div>
+                  <h2 class="card-title">Share Clean App (Friends)</h2>
+                  <p class="card-subtitle">Sends a blank link with <strong>zero</strong> of your personal trips or funds</p>
+                </div>
+                <span class="badge badge-success">No Personal Data</span>
+              </div>
+              <div style="background:var(--surface-alt); border:1px solid var(--border); border-radius:8px; padding:8px 10px; font-size:0.77rem; font-family:monospace; word-break:break-all; color:var(--text-secondary);" class="mb-3">${escapeHtml(cleanUrl)}</div>
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary" id="btn-share-clean-link">Share Clean Link</button>
+                <button type="button" class="btn btn-secondary" id="btn-copy-clean-link">Copy Link</button>
+              </div>
+              <p class="field-hint mt-2">The <code>?new=1</code> link opens a fresh blank slate ("Add Your First Cruise") for first-time friends — and never wipes your own saved trips.</p>
+            </div>
+
+            <!-- Card 2: Share Your Data (Partner / Spouse) -->
+            <div class="card">
+              <div class="card-header" style="margin-bottom:8px;">
+                <div>
+                  <h2 class="card-title">Share Your Data (Partner)</h2>
+                  <p class="card-subtitle">AirDrop, iMessage, or email a backup to Debbie or your second device</p>
+                </div>
+                <span class="badge badge-accent">Local File</span>
+              </div>
+              <div class="btn-row mb-2">
+                <button type="button" class="btn btn-primary" id="btn-share-all-data">Share All Cruises</button>
+                <button type="button" class="btn btn-teal" id="btn-share-active-data">Share Active Only</button>
+              </div>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-backup-code">Copy Share Text / Backup Code</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-import-json-modal">Import (Merge / Replace)</button>
+              </div>
+              <p class="field-hint mt-2">Because everything stays private on your device with no server, sharing a file via AirDrop or iMessage updates the other person's phone safely in seconds. <em>(Live automatic two-way sync across phones would require adding a private cloud database later.)</em></p>
             </div>
           </div>
 
           <div class="grid-2 mb-3">
             <div class="card">
-              <h2 class="card-title mb-2">Backup &amp; Restore (JSON)</h2>
-              <p class="card-subtitle mb-3">Saves all cruises (active &amp; archived), milestones, port excursions, gift card discounts, cash &amp; payments. Also imports v1/legacy single-cruise Vercel backups!</p>
-              <div class="btn-row">
-                <button type="button" class="btn btn-primary" id="btn-export-json-file">Download JSON</button>
-                <button type="button" class="btn btn-secondary" id="btn-export-json-modal">Copy JSON Text</button>
-                <button type="button" class="btn btn-teal" id="btn-import-json-modal">Import JSON</button>
-              </div>
-              <div class="mt-3">
-                <label class="field">
-                  <span style="font-size:0.78rem; font-weight:700; color:var(--text-secondary);">Load backup file:</span>
-                  <input type="file" id="input-import-file" accept=".json,application/json" class="input" style="padding:7px;">
-                </label>
+              <h2 class="card-title mb-2">Load Backup File</h2>
+              <p class="card-subtitle mb-3">Select a <code>.json</code> file shared via AirDrop, iMessage, Mail, or Files — you'll choose <strong>Merge</strong> or <strong>Replace</strong> before anything changes.</p>
+              <label class="field">
+                <span style="font-size:0.78rem; font-weight:700; color:var(--text-secondary);">Choose JSON backup file:</span>
+                <input type="file" id="input-import-file" accept=".json,application/json" class="input" style="padding:7px;">
+              </label>
+              <div class="btn-row mt-3">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-export-json-file">Download Full JSON</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-export-json-modal">View JSON Text</button>
               </div>
             </div>
 
@@ -3035,21 +3342,63 @@
           </div>
 
           <div class="card">
-            <h2 class="card-title mb-2">Reset &amp; Maintenance</h2>
+            <h2 class="card-title mb-2">Reset &amp; Start Fresh</h2>
             <div class="btn-row">
               <button type="button" class="btn btn-secondary" id="btn-reset-demo">Reset to Demo Starter Data</button>
-              <button type="button" class="btn btn-danger" id="btn-clear-all">Clear All Data on Device</button>
+              <button type="button" class="btn btn-danger" id="btn-clear-all">Start Fresh (Empty)</button>
             </div>
+            <div class="mt-3 text-muted" style="font-size:0.76rem; font-weight:700;">Cruise Organizer v2.2 — Local-Only (GitHub Pages Ready)</div>
           </div>
         `;
 
+        document.getElementById('btn-share-clean-link').addEventListener('click', () => {
+          const shareData = {
+            title: 'Cruise Organizer — Multi-Trip',
+            text: 'Organize your cruises, budgets, packing lists, gift cards (last 4 only), and countdowns right on your phone — free and private!',
+            url: cleanUrl
+          };
+          if (navigator.share) {
+            navigator.share(shareData).catch(err => {
+              if (!err || err.name !== 'AbortError') copyTextSafe(cleanUrl, 'Clean link copied!');
+            });
+          } else {
+            copyTextSafe(cleanUrl, 'Clean link copied!');
+          }
+        });
+
+        document.getElementById('btn-copy-clean-link').addEventListener('click', () => copyTextSafe(cleanUrl, 'Clean link copied!'));
+
+        document.getElementById('btn-share-all-data').addEventListener('click', () => {
+          const fname = `cruise-organizer-all-${getLocalISODate()}.json`;
+          shareFileOrDownload(state, fname, 'Cruise Organizer Backup', `All ${state.cruises.length} cruise(s) backup — open Sync & Data -> Import to merge or replace.`);
+        });
+
+        document.getElementById('btn-share-active-data').addEventListener('click', () => {
+          const payload = buildSingleCruisePayload(cruise.id);
+          const slug = cruise.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32) || 'cruise';
+          const fname = `${slug}-share-${getLocalISODate()}.json`;
+          shareFileOrDownload(payload, fname, `${cruise.name} — Cruise Share`, `Trip plan for "${cruise.name}" — import using Merge to add it without wiping your other cruises.`);
+        });
+
+        document.getElementById('btn-copy-backup-code').addEventListener('click', () => {
+          copyTextSafe(JSON.stringify(state), 'Backup code copied! Paste in Import on another phone.');
+        });
+
+        document.getElementById('btn-import-json-modal').addEventListener('click', () => openSmartImportModal(''));
+
+        document.getElementById('input-import-file').addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            openSmartImportModal(String(reader.result || ''));
+            e.target.value = '';
+          };
+          reader.readAsText(file);
+        });
+
         document.getElementById('btn-export-json-file').addEventListener('click', () => {
-          const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url; a.download = `cruise-organizer-v2-backup-${getLocalISODate()}.json`;
-          document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
-          showToast('JSON backup downloaded', 'success');
+          shareFileOrDownload(state, `cruise-organizer-v2.2-backup-${getLocalISODate()}.json`, 'Cruise Organizer Backup', 'Full JSON backup');
         });
 
         document.getElementById('btn-export-json-modal').addEventListener('click', () => {
@@ -3060,50 +3409,9 @@
             footerHtml: `<button type="button" class="btn btn-secondary" id="btn-close-exp">Close</button><button type="button" class="btn btn-primary" id="btn-copy-exp">Copy to Clipboard</button>`,
             onOpen: () => {
               document.getElementById('btn-close-exp').addEventListener('click', closeModal);
-              document.getElementById('btn-copy-exp').addEventListener('click', () => {
-                const ta = document.getElementById('export-json-ta'); ta.select();
-                if (navigator.clipboard && navigator.clipboard.writeText) {
-                  navigator.clipboard.writeText(ta.value).then(() => showToast('Copied!', 'success')).catch(() => { try { document.execCommand('copy'); } catch (e) {} showToast('Copied!', 'success'); });
-                } else {
-                  try { document.execCommand('copy'); } catch (e) {} showToast('Copied!', 'success');
-                }
-              });
+              document.getElementById('btn-copy-exp').addEventListener('click', () => copyTextSafe(json, 'JSON copied!'));
             }
           });
-        });
-
-        document.getElementById('btn-import-json-modal').addEventListener('click', () => {
-          openModal({
-            title: 'Import JSON Backup',
-            bodyHtml: `<p class="card-subtitle mb-2">Paste a multi-cruise v2/v3 backup or legacy single-cruise Vercel backup:</p>
-              <textarea class="textarea" id="import-json-ta" style="min-height:210px; font-family:monospace; font-size:0.78rem;"></textarea>
-              <div id="import-err" class="text-danger mt-2" style="font-size:0.82rem; display:none;"></div>`,
-            footerHtml: `<button type="button" class="btn btn-secondary" id="btn-imp-cancel">Cancel</button><button type="button" class="btn btn-primary" id="btn-imp-apply">Import Backup</button>`,
-            onOpen: () => {
-              document.getElementById('btn-imp-cancel').addEventListener('click', closeModal);
-              document.getElementById('btn-imp-apply').addEventListener('click', () => {
-                try {
-                  state = normalizeState(JSON.parse(document.getElementById('import-json-ta').value.trim()));
-                  saveState(); closeModal(); renderCurrentView();
-                  showToast(`Imported ${state.cruises.length} cruise(s)!`, 'success');
-                } catch (err) {
-                  const errEl = document.getElementById('import-err');
-                  errEl.textContent = 'Invalid JSON format. Please check and try again.'; errEl.style.display = 'block';
-                }
-              });
-            }
-          });
-        });
-
-        document.getElementById('input-import-file').addEventListener('change', (e) => {
-          const file = e.target.files && e.target.files[0];
-          if (!file) return;
-          const reader = new FileReader();
-          reader.onload = () => {
-            try { state = normalizeState(JSON.parse(String(reader.result))); saveState(); renderCurrentView(); showToast(`Loaded ${state.cruises.length} cruise(s)!`, 'success'); }
-            catch (err) { showToast('Invalid JSON file', 'error'); }
-          };
-          reader.readAsText(file);
         });
 
         document.getElementById('btn-export-csv').addEventListener('click', () => {
@@ -3125,10 +3433,9 @@
           });
         });
         document.getElementById('btn-clear-all').addEventListener('click', () => {
-          openConfirmModal('Clear All Data on Device', 'Permanently clear all cruises, funds, and packing lists from this browser?', 'Clear Everything', () => {
-            const blankId = uid('cruise');
-            state = { version: 3, activeCruiseId: blankId, cruises: [normalizeCruise({ id: blankId, name: 'My First Cruise', line: 'Carnival Cruise Line' }, 0)], giftCards: [], cashEntries: [], payments: [] };
-            helperChatByCruise = {}; saveState(); renderCurrentView(); showToast('Device data cleared', 'success');
+          openConfirmModal('Start Fresh (Empty)', 'Clear all cruises, funds, and packing lists on this device so you can start completely blank? Export a backup first if you want to keep your data.', 'Start Fresh', () => {
+            state = createEmptyState();
+            helperChatByCruise = {}; saveState(); renderCurrentView(); showToast('Started fresh with a clean slate!', 'success');
           });
         });
       }
@@ -3139,11 +3446,18 @@
       function openCruiseModal(cruiseId) {
         const editing = cruiseId ? state.cruises.find(c => c.id === cruiseId) : null;
         let selectedAccent = editing ? editing.colorAccent : ACCENT_KEYS[state.cruises.length % ACCENT_KEYS.length];
+        const currentStatus = editing ? getCruiseStatus(editing) : 'booked';
         openModal({
-          title: editing ? 'Edit Cruise & Vault' : 'Add New Cruise',
+          title: editing ? 'Modify Cruise & Vault' : 'Add New Cruise',
           bodyHtml: `
             <form class="form-grid form-grid-2">
               <div class="field" style="grid-column:1/-1;"><label for="cf-name">Cruise Name *</label><input id="cf-name" class="input" placeholder="e.g., Debbie's Birthday Cruise" value="${escapeHtml(editing ? editing.name : '')}"></div>
+              <div class="field" style="grid-column:1/-1;">
+                <label for="cf-status">Cruise Status</label>
+                <select id="cf-status" class="select">
+                  ${CRUISE_STATUSES.map(s => `<option value="${s.value}" ${currentStatus === s.value ? 'selected' : ''}>${escapeHtml(s.label)}</option>`).join('')}
+                </select>
+              </div>
               <div class="field" style="grid-column:1/-1;">
                 <label>Color Accent Theme</label>
                 <div class="color-picker-row" id="cf-colors">
@@ -3181,6 +3495,8 @@
               const finalPaymentDate = document.getElementById('cf-fp').value;
               const payload = {
                 name,
+                status: document.getElementById('cf-status').value,
+                archived: (document.getElementById('cf-status').value === 'completed' || document.getElementById('cf-status').value === 'canceled'),
                 colorAccent: selectedAccent,
                 line: document.getElementById('cf-line').value.trim(),
                 ship: document.getElementById('cf-ship').value.trim(),
@@ -3217,6 +3533,7 @@
         const copy = JSON.parse(JSON.stringify(src));
         copy.id = uid('cruise');
         copy.name = `${src.name} (Copy)`;
+        copy.status = 'looking';
         copy.archived = false;
         copy.colorAccent = ACCENT_KEYS[(state.cruises.length) % ACCENT_KEYS.length];
         copy.budgetItems = copy.budgetItems.map(b => Object.assign({}, b, { id: uid('b'), paid: 0, linkedStopId: '' }));
@@ -3228,18 +3545,75 @@
         saveState(); renderCurrentView(); showToast('Cruise duplicated independently!', 'success');
       }
 
-      function confirmDeleteCruise(cruiseId) {
-        if (state.cruises.length <= 1) { showToast('You need at least one cruise', 'error'); return; }
+      function setCruiseStatus(cruiseId, newStatus) {
         const c = state.cruises.find(x => x.id === cruiseId);
         if (!c) return;
-        openConfirmModal('Delete Cruise', `Delete "${c.name}"? Assigned gift cards & cash will safely move to your Shared Pool.`, 'Delete Cruise', () => {
-          state.giftCards.forEach(g => { if (g.cruiseId === c.id) g.cruiseId = 'shared'; });
-          state.cashEntries.forEach(ca => { if (ca.cruiseId === c.id) ca.cruiseId = 'shared'; });
-          state.cruises = state.cruises.filter(x => x.id !== c.id);
-          if (state.activeCruiseId === c.id) state.activeCruiseId = state.cruises[0].id;
-          delete helperChatByCruise[c.id];
-          saveState(); renderCurrentView(); showToast('Cruise deleted (funds moved to Shared Pool)', 'success');
+        c.status = newStatus;
+        c.archived = (newStatus === 'completed' || newStatus === 'canceled');
+        saveState();
+        renderCurrentView();
+        showToast(`"${c.name}" marked as ${getCruiseStatusMeta(newStatus).label}`, 'success');
+      }
+
+      function confirmCancelCruise(cruiseId) {
+        const c = state.cruises.find(x => x.id === cruiseId);
+        if (!c) return;
+        openConfirmModal(
+          'Cancel Cruise',
+          `Mark "${c.name}" as Canceled? All budget items, notes, packing lists, and history stay safely saved so you can restore it anytime.`,
+          'Mark as Canceled',
+          () => setCruiseStatus(c.id, 'canceled')
+        );
+      }
+
+      function openRestoreCruiseModal(cruiseId) {
+        const c = state.cruises.find(x => x.id === cruiseId);
+        if (!c) return;
+        openModal({
+          title: 'Restore Cruise',
+          bodyHtml: `<p style="margin:0 0 12px; font-size:0.9rem; color:var(--text-secondary);">Restore <strong>${escapeHtml(c.name)}</strong> back to your active trips:</p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-teal" id="res-booked">Restore as Booked</button>
+              <button type="button" class="btn btn-secondary" id="res-looking">Restore as Just Looking</button>
+            </div>`,
+          footerHtml: `<button type="button" class="btn btn-secondary" id="res-cancel">Close</button>`,
+          onOpen: () => {
+            document.getElementById('res-cancel').addEventListener('click', closeModal);
+            document.getElementById('res-booked').addEventListener('click', () => { closeModal(); setCruiseStatus(c.id, 'booked'); });
+            document.getElementById('res-looking').addEventListener('click', () => { closeModal(); setCruiseStatus(c.id, 'looking'); });
+          }
         });
+      }
+
+      function confirmDeleteCruise(cruiseId) {
+        const c = state.cruises.find(x => x.id === cruiseId);
+        if (!c) return;
+        const assignedGCCount = state.giftCards.filter(g => g.cruiseId === c.id).length;
+        const assignedCashCount = state.cashEntries.filter(ca => ca.cruiseId === c.id).length;
+        const moveNote = (assignedGCCount + assignedCashCount) > 0
+          ? ` Its ${assignedGCCount} gift card(s) and ${assignedCashCount} cash entry(ies) will safely move to your Shared Pool so no funds are lost.`
+          : ' No gift cards or cash are assigned to this cruise.';
+        openConfirmModal(
+          'Delete Cruise Permanently',
+          `Delete "${c.name}"?${moveNote}`,
+          'Delete Cruise',
+          () => {
+            state.giftCards.forEach(g => { if (g.cruiseId === c.id) g.cruiseId = 'shared'; });
+            state.cashEntries.forEach(ca => { if (ca.cruiseId === c.id) ca.cruiseId = 'shared'; });
+            state.cruises = state.cruises.filter(x => x.id !== c.id);
+            delete helperChatByCruise[c.id];
+            if (state.cruises.length === 0) {
+              const blankId = uid('cruise');
+              state.cruises.push(normalizeCruise({ id: blankId, name: 'My Next Cruise', line: 'Carnival Cruise Line', status: 'looking' }, 0));
+              state.activeCruiseId = blankId;
+            } else if (state.activeCruiseId === c.id) {
+              state.activeCruiseId = state.cruises[0].id;
+            }
+            saveState();
+            renderCurrentView();
+            showToast('Cruise deleted (assigned funds moved to Shared Pool)', 'success');
+          }
+        );
       }
 
       function openBudgetModal(itemId) {
@@ -3505,6 +3879,7 @@
          ========================================================= */
       function initEvents() {
         document.getElementById('btn-brand-home').addEventListener('click', () => switchTab('trips'));
+        const topShare = document.getElementById('btn-share-top'); if (topShare) topShare.addEventListener('click', () => switchTab('data'));
         document.getElementById('btn-add-cruise-top').addEventListener('click', () => openCruiseModal(null));
         document.getElementById('btn-theme-toggle').addEventListener('click', () => {
           applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
@@ -3539,7 +3914,14 @@
         getGiftCardSavings,
         computeDrinkBreakEven,
         switchTab,
-        getCruiseChat
+        getCruiseChat,
+        getCruiseStatus,
+        setCruiseStatus,
+        getCleanShareUrl,
+        buildSingleCruisePayload,
+        mergeImportedState,
+        createEmptyState,
+        isFreshModeRequested
       };
     })();
   </script>
