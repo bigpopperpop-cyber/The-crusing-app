@@ -1430,6 +1430,7 @@
           countdown: true,
           savings: true,
           flights: true,
+          hotel: true,
           details: true,
           extras: true
         };
@@ -1442,6 +1443,7 @@
           countdown: typeof raw.countdown === 'boolean' ? raw.countdown : base.countdown,
           savings: typeof raw.savings === 'boolean' ? raw.savings : base.savings,
           flights: typeof raw.flights === 'boolean' ? raw.flights : base.flights,
+          hotel: typeof raw.hotel === 'boolean' ? raw.hotel : base.hotel,
           details: typeof raw.details === 'boolean' ? raw.details : base.details,
           extras: typeof raw.extras === 'boolean' ? raw.extras : base.extras
         };
@@ -1683,6 +1685,27 @@
             }));
           });
         }
+        if (!land && trip.includeHotel && Array.isArray(trip.hotels)) {
+          trip.hotels.forEach(h => {
+            if (!h.checkInDate) return;
+            const desc = [
+              h.name ? `Hotel: ${h.name}` : '',
+              h.confirmation ? `Confirmation: ${h.confirmation}` : '',
+              h.checkInTime ? `Check-in: ${h.checkInTime}` : '',
+              h.checkOutTime ? `Check-out: ${h.checkOutTime}` : '',
+              h.notes || ''
+            ].filter(Boolean).join('\n');
+            events.push(buildICSEvent({
+              uid: `hotel-${trip.id}-${h.id}`,
+              summary: `${h.label || 'Hotel'} Stay${h.name ? ': ' + h.name : ''}`,
+              startDate: h.checkInDate,
+              endDate: h.checkOutDate || h.checkInDate,
+              location: h.name || trip.departurePort || '',
+              description: desc,
+              alarm: '-P1D'
+            }));
+          });
+        }
         (trip.milestones || []).forEach(ms => {
           if (!ms.dueDate) return;
           events.push(buildICSEvent({
@@ -1780,6 +1803,8 @@
             homeSections: normalizeHomeSections(c.homeSections),
             includeFlights: Boolean(inc.itinerary && c.includeFlights),
             flights: (inc.itinerary && Array.isArray(c.flights)) ? c.flights.map(fl => Object.assign({}, fl)) : [],
+            includeHotel: Boolean(inc.itinerary && c.tripType !== 'land' && c.includeHotel),
+            hotels: (inc.itinerary && c.tripType !== 'land' && Array.isArray(c.hotels)) ? c.hotels.map(h => Object.assign({}, h)) : [],
             itinerary: inc.itinerary ? (c.itinerary || []).map(st => Object.assign({}, st)) : [],
             budgetItems: inc.budget ? (c.budgetItems || []).map(b => Object.assign({}, b)) : [],
             packingItems: inc.checklist ? (c.packingItems || []).map(p => Object.assign({}, p)) : [],
@@ -1825,6 +1850,7 @@
         cloned.milestones = (cloned.milestones || []).map(ms => Object.assign({}, ms, { id: uid('ms') }));
         cloned.itinerary = (cloned.itinerary || []).map(st => Object.assign({}, st, { id: uid('st') }));
         cloned.flights = (cloned.flights || []).map(fl => Object.assign({}, fl, { id: uid('fl') }));
+        cloned.hotels = (cloned.hotels || []).map(h => Object.assign({}, h, { id: uid('htl') }));
         return cloned;
       }
 
@@ -1950,7 +1976,7 @@
           <div class="home-sections-box">
             <strong style="display:block;font-size:0.84rem;margin-bottom:6px;">Include Details</strong>
             <div class="home-sections-grid">
-              <label class="hs-check" for="sl-inc-it"><input id="sl-inc-it" type="checkbox" checked><span>Itinerary &amp; Flights</span></label>
+              <label class="hs-check" for="sl-inc-it"><input id="sl-inc-it" type="checkbox" checked><span>Itinerary, Flights &amp; Hotel</span></label>
               <label class="hs-check" for="sl-inc-bu"><input id="sl-inc-bu" type="checkbox" checked><span>Budget Items</span></label>
               <label class="hs-check" for="sl-inc-ch"><input id="sl-inc-ch" type="checkbox" checked><span>Checklist &amp; Packing</span></label>
             </div>
@@ -2033,6 +2059,47 @@
         const blob = new Blob([icsText], { type: 'text/calendar;charset=utf-8' });
         downloadBlob(blob, filename);
         if (toastLabel) showToast(toastLabel);
+      }
+
+      function getHotelIconSvg(size) {
+        const px = Number(size) || 16;
+        return `<svg class="trip-type-icon hotel-icon-bed" width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4v16"></path><path d="M2 8h18a2 2 0 0 1 2 2v10"></path><path d="M2 17h20"></path><path d="M6 8v9"></path><circle cx="10.5" cy="12" r="1.5"></circle></svg>`;
+      }
+
+      function normalizeHotel(h, idx) {
+        const obj = h && typeof h === 'object' ? h : {};
+        return {
+          id: obj.id || uid('htl' + (idx || 0)),
+          label: String(obj.label || 'Pre-Cruise'),
+          name: String(obj.name || ''),
+          confirmation: String(obj.confirmation || ''),
+          checkInDate: String(obj.checkInDate || ''),
+          checkInTime: String(obj.checkInTime || ''),
+          checkOutDate: String(obj.checkOutDate || ''),
+          checkOutTime: String(obj.checkOutTime || ''),
+          notes: String(obj.notes || '')
+        };
+      }
+
+      function buildSingleHotelICS(trip, h) {
+        if (!h || !h.checkInDate) return '';
+        const desc = [
+          h.name ? `Hotel: ${h.name}` : '',
+          h.confirmation ? `Confirmation: ${h.confirmation}` : '',
+          h.checkInTime ? `Check-in: ${h.checkInTime}` : '',
+          h.checkOutTime ? `Check-out: ${h.checkOutTime}` : '',
+          h.notes || ''
+        ].filter(Boolean).join('\n');
+        const ev = buildICSEvent({
+          uid: `hotel-${trip.id}-${h.id}`,
+          summary: `${h.label || 'Hotel'} Stay${h.name ? ': ' + h.name : ''}`,
+          startDate: h.checkInDate,
+          endDate: h.checkOutDate || h.checkInDate,
+          location: h.name || trip.departurePort || '',
+          description: desc,
+          alarm: '-P1D'
+        });
+        return wrapICSCalendar([ev], `${trip.name} Hotel`);
       }
 
       function normalizeFlight(fl, idx) {
@@ -2459,6 +2526,8 @@
               homeSections: defaultHomeSections(),
               includeFlights: false,
               flights: [],
+              includeHotel: false,
+              hotels: [],
               drinkCalc: defaultDrinkCalc()
             },
             {
@@ -2498,6 +2567,8 @@
               homeSections: defaultHomeSections(),
               includeFlights: false,
               flights: [],
+              includeHotel: false,
+              hotels: [],
               drinkCalc: defaultDrinkCalc()
             }
           ],
@@ -2546,6 +2617,8 @@
               homeSections: defaultHomeSections(),
               includeFlights: false,
               flights: [],
+              includeHotel: false,
+              hotels: [],
               drinkCalc: defaultDrinkCalc()
             }
           ],
@@ -2638,6 +2711,8 @@
           homeSections: normalizeHomeSections(obj.homeSections),
           includeFlights: Boolean(obj.includeFlights),
           flights: Array.isArray(obj.flights) ? obj.flights.map((fl, i) => normalizeFlight(fl, i)) : [],
+          includeHotel: Boolean(obj.includeHotel),
+          hotels: Array.isArray(obj.hotels) ? obj.hotels.map((h, i) => normalizeHotel(h, i)) : [],
           drinkCalc: Object.assign(defaultDrinkCalc(), obj.drinkCalc && typeof obj.drinkCalc === 'object' ? obj.drinkCalc : {})
         };
       }
@@ -2938,7 +3013,7 @@
         `);
         const hsAllBtn = document.getElementById('cm-hs-select-all');
         if (hsAllBtn) hsAllBtn.addEventListener('click', () => {
-          ['hs-countdown', 'hs-savings', 'hs-flights', 'hs-details', 'hs-extras'].forEach(id => {
+          ['hs-countdown', 'hs-savings', 'hs-flights', 'hs-hotel', 'hs-details', 'hs-extras'].forEach(id => {
             const box = document.getElementById(id);
             if (box) box.checked = true;
           });
@@ -2996,9 +3071,10 @@
         const hs = normalizeHomeSections(c.homeSections);
         const showSavings = hs.savings;
         const showFlights = Boolean(c.includeFlights && hs.flights);
+        const showHotel = Boolean(!land && c.includeHotel && hs.hotel);
         const showDetails = hs.details;
         const showExtras = Boolean(!land && hs.extras);
-        const anyBodyCard = showSavings || showFlights || showDetails || showExtras;
+        const anyBodyCard = showSavings || showFlights || showHotel || showDetails || showExtras;
         const m = computeMetrics(c, includeSharedInBudget);
         const status = getCruiseStatus(c);
         const stMeta = getStatusMeta(status);
@@ -3162,6 +3238,55 @@
           </div>
           ` : ''}
 
+          ${showHotel ? `
+          <div class="card" id="card-hotels">
+            <div class="section-head" style="margin-bottom:10px;">
+              <div>
+                <h2 class="section-title" style="display:flex;align-items:center;gap:7px;">${getHotelIconSvg(18)}<span>Hotel Booking</span></h2>
+                <p class="section-sub">${(c.hotels || []).length} ${(c.hotels || []).length === 1 ? 'stay' : 'stays'} saved</p>
+              </div>
+              <button class="btn btn-sm btn-soft" type="button" id="btn-hide-hotel">Hide Hotel</button>
+            </div>
+            <div class="item-list" style="margin-bottom:12px;">
+              ${(c.hotels || []).length ? c.hotels.map(h => {
+                const inLine = [h.checkInDate ? formatDisplayDate(h.checkInDate) : '', h.checkInTime].filter(Boolean).join(' · ');
+                const outLine = [h.checkOutDate ? formatDisplayDate(h.checkOutDate) : '', h.checkOutTime].filter(Boolean).join(' · ');
+                return `
+                  <div class="item-row">
+                    <div class="item-row-top">
+                      <div style="min-width:0;">
+                        <div class="item-title">${escapeHtml(h.label || 'Hotel')}${h.name ? ` · ${escapeHtml(h.name)}` : ''}</div>
+                        <div class="item-sub">
+                          ${h.confirmation ? `<span class="badge badge-pool">Conf: ${escapeHtml(h.confirmation)}</span>` : ''}
+                        </div>
+                      </div>
+                      <button class="btn btn-sm btn-soft" type="button" data-edit-hotel="${escapeHtml(h.id)}">Edit</button>
+                    </div>
+                    ${(inLine || outLine) ? `
+                      <div style="font-size:0.84rem;color:var(--text-secondary);">
+                        ${inLine ? `<div><strong>Check-In:</strong> ${escapeHtml(inLine)}</div>` : ''}
+                        ${outLine ? `<div><strong>Check-Out:</strong> ${escapeHtml(outLine)}</div>` : ''}
+                      </div>
+                    ` : ''}
+                    ${h.notes ? `<div style="font-size:0.82rem;color:var(--text-muted);">${escapeHtml(h.notes)}</div>` : ''}
+                    ${(h.confirmation || h.checkInDate) ? `
+                      <div class="item-actions">
+                        ${h.checkInDate ? `<button class="btn btn-sm btn-soft" type="button" data-ics-hotel="${escapeHtml(h.id)}">+ Calendar</button>` : '<span></span>'}
+                        ${h.confirmation ? `<button class="btn btn-sm btn-soft" type="button" data-copy-hotel-conf="${escapeHtml(h.id)}">Copy Conf #</button>` : ''}
+                      </div>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('') : `<div class="empty-state">No hotel stays added yet. Tap <strong>+ Pre-Cruise Hotel</strong> or <strong>+ Post-Cruise Hotel</strong> below.</div>`}
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-sm btn-primary" type="button" id="btn-add-hotel-pre">+ Pre-Cruise Hotel</button>
+              <button class="btn btn-sm btn-soft" type="button" id="btn-add-hotel-post">+ Post-Cruise Hotel</button>
+              <button class="btn btn-sm btn-soft" type="button" id="btn-add-hotel-stay">+ Add Stay</button>
+            </div>
+          </div>
+          ` : ''}
+
           ${showDetails ? `<div class="disclosure ${openPanels.ports ? 'open' : ''}" id="disc-ports">
             <button class="disclosure-trigger" type="button" data-toggle-panel="ports">
               <div>
@@ -3249,6 +3374,13 @@
                       <div style="font-size:0.78rem;color:var(--text-muted);">Show or hide the Flights card without losing saved legs.</div>
                     </div>
                     <input id="opt-extra-flights" type="checkbox" ${c.includeFlights ? 'checked' : ''}>
+                  </label>
+                  <label class="extras-toggle-row" for="opt-extra-hotel">
+                    <div>
+                      <div style="font-weight:700;font-size:0.9rem;display:flex;align-items:center;gap:6px;">${getHotelIconSvg(14)}<span>Hotel Booking (This Cruise)</span></div>
+                      <div style="font-size:0.78rem;color:var(--text-muted);">Show or hide pre/post-cruise stays without losing saved hotels.</div>
+                    </div>
+                    <input id="opt-extra-hotel" type="checkbox" ${c.includeHotel ? 'checked' : ''}>
                   </label>
                 </div>
               ` : ''}
@@ -3398,6 +3530,42 @@
           saveState();
           renderHome();
           showToast(c.includeFlights ? 'Flight Info shown' : 'Flight Info hidden');
+        });
+        const optHotel = document.getElementById('opt-extra-hotel');
+        if (optHotel) optHotel.addEventListener('change', e => {
+          c.includeHotel = Boolean(e.target.checked);
+          saveState();
+          renderHome();
+          showToast(c.includeHotel ? 'Hotel Booking shown' : 'Hotel Booking hidden');
+        });
+        const hideHotelBtn = document.getElementById('btn-hide-hotel');
+        if (hideHotelBtn) hideHotelBtn.addEventListener('click', () => {
+          c.includeHotel = false;
+          saveState();
+          renderHome();
+          showToast('Hotel Booking hidden (saved stays kept)');
+        });
+        const addHotelPre = document.getElementById('btn-add-hotel-pre');
+        if (addHotelPre) addHotelPre.addEventListener('click', () => openHotelModal(null, 'Pre-Cruise'));
+        const addHotelPost = document.getElementById('btn-add-hotel-post');
+        if (addHotelPost) addHotelPost.addEventListener('click', () => openHotelModal(null, 'Post-Cruise'));
+        const addHotelStay = document.getElementById('btn-add-hotel-stay');
+        if (addHotelStay) addHotelStay.addEventListener('click', () => openHotelModal(null, 'Hotel Stay'));
+        el.querySelectorAll('[data-edit-hotel]').forEach(btn => {
+          btn.addEventListener('click', () => openHotelModal(btn.dataset.editHotel));
+        });
+        el.querySelectorAll('[data-ics-hotel]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const h = (c.hotels || []).find(x => x.id === btn.dataset.icsHotel);
+            if (!h) return;
+            downloadICS(buildSingleHotelICS(c, h), `${slugify(h.name || h.label || 'hotel')}.ics`, 'Hotel added to calendar file!');
+          });
+        });
+        el.querySelectorAll('[data-copy-hotel-conf]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const h = (c.hotels || []).find(x => x.id === btn.dataset.copyHotelConf);
+            if (h && h.confirmation) copyTextSafe(h.confirmation, 'Confirmation copied!');
+          });
         });
         const hideFlBtn = document.getElementById('btn-hide-flights');
         if (hideFlBtn) hideFlBtn.addEventListener('click', () => {
@@ -4278,6 +4446,7 @@
           copy.milestones = copy.milestones.map(ms => Object.assign({}, ms, { id: uid('ms') }));
           copy.itinerary = copy.itinerary.map(s => Object.assign({}, s, { id: uid('st') }));
           copy.flights = Array.isArray(copy.flights) ? copy.flights.map(fl => Object.assign({}, fl, { id: uid('fl') })) : [];
+          copy.hotels = Array.isArray(copy.hotels) ? copy.hotels.map(h => Object.assign({}, h, { id: uid('htl') })) : [];
           state.cruises.push(copy);
           state.activeCruiseId = copy.id;
           saveState();
@@ -4389,6 +4558,13 @@
               ${ACCENT_KEYS.map(k => `<button type="button" class="swatch-btn ${pickedAccent === k ? 'selected' : ''}" data-accent="${k}"><span class="cruise-dot" style="background:${ACCENT_THEMES[k].light}"></span>${ACCENT_THEMES[k].name}</button>`).join('')}
             </div>
           </div>
+          <label class="export-opt-row" id="cm-hotel-toggle-wrap" for="cm-include-hotel" style="margin-bottom:10px;${pickedType === 'land' ? 'display:none;' : ''}">
+            <input id="cm-include-hotel" type="checkbox" ${data.includeHotel ? 'checked' : ''}>
+            <span>
+              <strong style="display:flex;align-items:center;gap:6px;font-size:0.9rem;">${getHotelIconSvg(15)}<span>Adding a hotel stay? (Show Hotel Booking)</span></strong>
+              <span style="display:block;font-size:0.78rem;color:var(--text-muted);margin-top:2px;">Optional — turn off anytime to hide without deleting saved stays.</span>
+            </span>
+          </label>
           <label class="export-opt-row" for="cm-include-flights" style="margin-bottom:12px;">
             <input id="cm-include-flights" type="checkbox" ${data.includeFlights ? 'checked' : ''}>
             <span>
@@ -4405,6 +4581,7 @@
               <label class="hs-check" for="hs-countdown"><input id="hs-countdown" type="checkbox" ${hs.countdown ? 'checked' : ''}><span>Countdown</span></label>
               <label class="hs-check" for="hs-savings"><input id="hs-savings" type="checkbox" ${hs.savings ? 'checked' : ''}><span>Budget Summary</span></label>
               <label class="hs-check" for="hs-flights"><input id="hs-flights" type="checkbox" ${hs.flights ? 'checked' : ''}><span>Flights Card</span></label>
+              <label class="hs-check" id="hs-hotel-wrap" for="hs-hotel" style="${pickedType === 'land' ? 'display:none;' : ''}"><input id="hs-hotel" type="checkbox" ${hs.hotel ? 'checked' : ''}><span>Hotel Booking</span></label>
               <label class="hs-check" for="hs-details"><input id="hs-details" type="checkbox" ${hs.details ? 'checked' : ''}><span>Details &amp; Stops</span></label>
               <label class="hs-check" id="hs-extras-wrap" for="hs-extras" style="${pickedType === 'land' ? 'display:none;' : ''}"><input id="hs-extras" type="checkbox" ${hs.extras ? 'checked' : ''}><span>Optional Extras</span></label>
             </div>
@@ -4431,6 +4608,10 @@
           document.getElementById('cm-parking').placeholder = isLand ? 'Departure time, route, parking' : 'Port vs. shuttle parking';
           const exWrap = document.getElementById('hs-extras-wrap');
           if (exWrap) exWrap.style.display = isLand ? 'none' : 'flex';
+          const hWrap = document.getElementById('hs-hotel-wrap');
+          if (hWrap) hWrap.style.display = isLand ? 'none' : 'flex';
+          const htToggleWrap = document.getElementById('cm-hotel-toggle-wrap');
+          if (htToggleWrap) htToggleWrap.style.display = isLand ? 'none' : 'flex';
         };
 
         document.querySelectorAll('[data-trip-type]').forEach(btn => btn.addEventListener('click', () => {
@@ -4473,10 +4654,12 @@
                 countdown: Boolean(document.getElementById('hs-countdown').checked),
                 savings: Boolean(document.getElementById('hs-savings').checked),
                 flights: Boolean(document.getElementById('hs-flights').checked),
+                hotel: Boolean(document.getElementById('hs-hotel').checked),
                 details: Boolean(document.getElementById('hs-details').checked),
                 extras: Boolean(document.getElementById('hs-extras').checked)
               },
               includeFlights: Boolean(document.getElementById('cm-include-flights').checked),
+              includeHotel: pickedType === 'cruise' ? Boolean(document.getElementById('cm-include-hotel').checked) : false,
               notes: document.getElementById('cm-notes').value.trim()
             });
           } else {
@@ -4500,11 +4683,14 @@
                 countdown: Boolean(document.getElementById('hs-countdown').checked),
                 savings: Boolean(document.getElementById('hs-savings').checked),
                 flights: Boolean(document.getElementById('hs-flights').checked),
+                hotel: Boolean(document.getElementById('hs-hotel').checked),
                 details: Boolean(document.getElementById('hs-details').checked),
                 extras: Boolean(document.getElementById('hs-extras').checked)
               },
               includeFlights: Boolean(document.getElementById('cm-include-flights').checked),
               flights: [],
+              includeHotel: pickedType === 'cruise' ? Boolean(document.getElementById('cm-include-hotel').checked) : false,
+              hotels: [],
               notes: document.getElementById('cm-notes').value.trim(),
               milestones: buildDefaultMilestones(sailDate, finalPaymentDate, pickedType)
             }, state.cruises.length);
@@ -4930,6 +5116,73 @@
           c.itinerary.sort((a, b) => a.dayNum - b.dayNum);
           openPanels.ports = true;
           saveState(); closeModal(); renderHome(); showToast('Stop saved');
+        });
+      }
+
+      function openHotelModal(hotelId, defaultLabel) {
+        const c = getActiveCruise();
+        if (!Array.isArray(c.hotels)) c.hotels = [];
+        const existing = hotelId ? c.hotels.find(x => x.id === hotelId) : null;
+        const d = existing || {
+          label: defaultLabel || 'Pre-Cruise',
+          name: '',
+          confirmation: '',
+          checkInDate: (defaultLabel === 'Post-Cruise' ? (c.returnDate || '') : (c.sailDate ? shiftLocalDate(c.sailDate, -1) : '')),
+          checkInTime: '3:00 PM',
+          checkOutDate: (defaultLabel === 'Post-Cruise' ? (c.returnDate ? shiftLocalDate(c.returnDate, 1) : '') : (c.sailDate || '')),
+          checkOutTime: '11:00 AM',
+          notes: ''
+        };
+
+        openModal(`
+          <div class="modal-header">
+            <h3 class="modal-title" id="modal-title" style="display:flex;align-items:center;gap:7px;">${getHotelIconSvg(18)}<span>${existing ? 'Edit Hotel Stay' : 'Add Hotel Stay'}</span></h3>
+            <button class="icon-circle-btn" type="button" id="m-close-x">&times;</button>
+          </div>
+          <div class="form-grid">
+            <div class="field"><label for="htl-label">Stay Label</label><input id="htl-label" type="text" placeholder="Pre-Cruise / Post-Cruise" value="${escapeHtml(d.label)}"></div>
+            <div class="field"><label for="htl-conf">Confirmation #</label><input id="htl-conf" type="text" placeholder="Reservation code" value="${escapeHtml(d.confirmation)}"></div>
+          </div>
+          <div class="field"><label for="htl-name">Hotel Name</label><input id="htl-name" type="text" placeholder="e.g. Harbor House Hotel" value="${escapeHtml(d.name)}"></div>
+          <div class="form-grid">
+            <div class="field"><label for="htl-in-date">Check-In Date</label><input id="htl-in-date" type="date" value="${escapeHtml(d.checkInDate)}"></div>
+            <div class="field"><label for="htl-in-time">Check-In Time</label><input id="htl-in-time" type="text" placeholder="e.g. 3:00 PM" value="${escapeHtml(d.checkInTime)}"></div>
+          </div>
+          <div class="form-grid">
+            <div class="field"><label for="htl-out-date">Check-Out Date</label><input id="htl-out-date" type="date" value="${escapeHtml(d.checkOutDate)}"></div>
+            <div class="field"><label for="htl-out-time">Check-Out Time</label><input id="htl-out-time" type="text" placeholder="e.g. 11:00 AM" value="${escapeHtml(d.checkOutTime)}"></div>
+          </div>
+          <div class="field"><label for="htl-notes">Address, Phone, Shuttle, Parking or Notes</label><textarea id="htl-notes" placeholder="Optional shuttle schedule, parking fee, phone #">${escapeHtml(d.notes)}</textarea></div>
+          <div class="modal-footer">
+            ${existing ? `<button class="btn btn-danger-soft" type="button" id="m-del">Delete</button><span class="spacer"></span>` : ''}
+            <button class="btn btn-soft" type="button" id="m-cancel">Cancel</button>
+            <button class="btn btn-primary" type="button" id="m-save">Save Stay</button>
+          </div>
+        `);
+        document.getElementById('m-close-x').addEventListener('click', closeModal);
+        document.getElementById('m-cancel').addEventListener('click', closeModal);
+        if (existing) {
+          document.getElementById('m-del').addEventListener('click', () => {
+            c.hotels = c.hotels.filter(x => x.id !== existing.id);
+            saveState(); closeModal(); renderHome(); showToast('Hotel stay removed');
+          });
+        }
+        document.getElementById('m-save').addEventListener('click', () => {
+          const payload = normalizeHotel({
+            id: existing ? existing.id : uid('htl'),
+            label: (document.getElementById('htl-label').value || '').trim() || 'Hotel Stay',
+            name: document.getElementById('htl-name').value.trim(),
+            confirmation: document.getElementById('htl-conf').value.trim(),
+            checkInDate: document.getElementById('htl-in-date').value,
+            checkInTime: document.getElementById('htl-in-time').value.trim(),
+            checkOutDate: document.getElementById('htl-out-date').value,
+            checkOutTime: document.getElementById('htl-out-time').value.trim(),
+            notes: document.getElementById('htl-notes').value.trim()
+          });
+          if (existing) Object.assign(existing, payload);
+          else c.hotels.push(payload);
+          c.includeHotel = true;
+          saveState(); closeModal(); renderHome(); showToast(existing ? 'Hotel stay updated' : 'Hotel stay added!');
         });
       }
 
