@@ -1179,6 +1179,81 @@
       background: var(--accent-soft);
       color: var(--accent);
     }
+    .home-sections-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+    .home-sections-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .home-sections-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+    @media (max-width: 420px) {
+      .home-sections-grid { grid-template-columns: 1fr; }
+    }
+    .hs-check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .hs-check input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      min-height: 18px;
+      accent-color: var(--accent);
+      flex-shrink: 0;
+      margin: 0;
+    }
+    .share-link-box {
+      width: 100%;
+      min-height: 76px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.78rem;
+      line-height: 1.35;
+      padding: 9px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      resize: none;
+      word-break: break-all;
+    }
+    .share-trip-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      margin-bottom: 7px;
+      cursor: pointer;
+    }
+    .share-trip-row input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      min-height: 20px;
+      accent-color: var(--accent);
+      flex-shrink: 0;
+      margin: 0;
+    }
 
     /* Print Styles */
     @media print {
@@ -1348,6 +1423,616 @@
       function getPlaneIconSvg(size) {
         const px = Number(size) || 16;
         return `<svg class="trip-type-icon flight-icon-plane" width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.2-1.1.7l-1.2 2.6 5.2 2.9L5 15l-2.6-.7-1.4 1.4 4.1 2.2 2.2 4.1 1.4-1.4L8 18l2.6-2.7 2.9 5.2 2.6-1.2c.5-.2.8-.6.7-1.1z"></path></svg>`;
+      }
+
+      function defaultHomeSections() {
+        return {
+          countdown: true,
+          savings: true,
+          flights: true,
+          details: true,
+          extras: true
+        };
+      }
+
+      function normalizeHomeSections(raw) {
+        const base = defaultHomeSections();
+        if (!raw || typeof raw !== 'object') return base;
+        return {
+          countdown: typeof raw.countdown === 'boolean' ? raw.countdown : base.countdown,
+          savings: typeof raw.savings === 'boolean' ? raw.savings : base.savings,
+          flights: typeof raw.flights === 'boolean' ? raw.flights : base.flights,
+          details: typeof raw.details === 'boolean' ? raw.details : base.details,
+          extras: typeof raw.extras === 'boolean' ? raw.extras : base.extras
+        };
+      }
+
+      /* =========================================================
+         Strict RFC 5545 Calendar (.ics) Export Helpers (Local-Safe)
+         ========================================================= */
+      function icsEscape(val) {
+        return String(val == null ? '' : val)
+          .replace(/\\/g, '\\\\')
+          .replace(/\r\n|\r|\n/g, '\\n')
+          .replace(/;/g, '\\;')
+          .replace(/,/g, '\\,');
+      }
+
+      function toICSDateOnly(dateStr) {
+        const d = parseLocalDate(dateStr);
+        if (!d) return '';
+        return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+      }
+
+      function parseClockTime(timeStr) {
+        if (!timeStr || typeof timeStr !== 'string') return null;
+        const m = /(\d{1,2}):(\d{2})\s*(AM|PM)?/i.exec(timeStr.trim());
+        if (!m) return null;
+        let hour = Number(m[1]);
+        const min = Number(m[2]);
+        const mer = m[3] ? m[3].toUpperCase() : '';
+        if (mer === 'PM' && hour < 12) hour += 12;
+        if (mer === 'AM' && hour === 12) hour = 0;
+        if (hour < 0 || hour > 23 || min < 0 || min > 59) return null;
+        return { hour, min };
+      }
+
+      function toICSDateTimeLocal(dateStr, timeObj) {
+        const d = parseLocalDate(dateStr);
+        if (!d || !timeObj) return '';
+        return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}T${String(timeObj.hour).padStart(2, '0')}${String(timeObj.min).padStart(2, '0')}00`;
+      }
+
+      function getCurrentDTStamp() {
+        const n = new Date();
+        return `${n.getUTCFullYear()}${String(n.getUTCMonth() + 1).padStart(2, '0')}${String(n.getUTCDate()).padStart(2, '0')}T${String(n.getUTCHours()).padStart(2, '0')}${String(n.getUTCMinutes()).padStart(2, '0')}${String(n.getUTCSeconds()).padStart(2, '0')}Z`;
+      }
+
+      function buildICSEvent(opts) {
+        const dtStamp = getCurrentDTStamp();
+        const lines = [
+          'BEGIN:VEVENT',
+          `UID:${opts.uid}@triporganizer.local`,
+          `DTSTAMP:${dtStamp}`,
+          `SUMMARY:${icsEscape(opts.summary)}`
+        ];
+
+        const startT = opts.startTime ? parseClockTime(opts.startTime) : null;
+        if (opts.startDate && startT) {
+          const dtStart = toICSDateTimeLocal(opts.startDate, startT);
+          let endDateUse = opts.endDate || opts.startDate;
+          let endT = opts.endTime ? parseClockTime(opts.endTime) : null;
+          if (!endT) {
+            const totMin = startT.hour * 60 + startT.min + 60;
+            if (totMin >= 1440) {
+              endDateUse = shiftLocalDate(opts.startDate, 1);
+              endT = { hour: Math.floor((totMin - 1440) / 60), min: totMin % 60 };
+            } else {
+              endT = { hour: Math.floor(totMin / 60), min: totMin % 60 };
+            }
+          }
+          lines.push(`DTSTART:${dtStart}`);
+          lines.push(`DTEND:${toICSDateTimeLocal(endDateUse, endT)}`);
+        } else if (opts.startDate) {
+          const startCompact = toICSDateOnly(opts.startDate);
+          const inclusiveEnd = opts.endDate && parseLocalDate(opts.endDate) && daysBetweenLocal(opts.startDate, opts.endDate) >= 0
+            ? opts.endDate
+            : opts.startDate;
+          const exclusiveEndStr = shiftLocalDate(inclusiveEnd, 1);
+          lines.push(`DTSTART;VALUE=DATE:${startCompact}`);
+          lines.push(`DTEND;VALUE=DATE:${toICSDateOnly(exclusiveEndStr)}`);
+        } else {
+          return '';
+        }
+
+        if (opts.location) lines.push(`LOCATION:${icsEscape(opts.location)}`);
+        if (opts.description) lines.push(`DESCRIPTION:${icsEscape(opts.description)}`);
+        if (opts.alarm) {
+          lines.push(
+            'BEGIN:VALARM',
+            'ACTION:DISPLAY',
+            `DESCRIPTION:${icsEscape(opts.summary)}`,
+            `TRIGGER:${opts.alarm}`,
+            'END:VALARM'
+          );
+        }
+        lines.push('END:VEVENT');
+        return lines.join('\r\n');
+      }
+
+      function wrapICSCalendar(events, calName) {
+        const cleanEvents = events.filter(Boolean);
+        return [
+          'BEGIN:VCALENDAR',
+          'VERSION:2.0',
+          'PRODID:-//Trip Organizer//Simplified Edition//EN',
+          'CALSCALE:GREGORIAN',
+          'METHOD:PUBLISH',
+          `X-WR-CALNAME:${icsEscape(calName || 'Trip Organizer')}`,
+          ...cleanEvents,
+          'END:VCALENDAR',
+          ''
+        ].join('\r\n');
+      }
+
+      function buildSingleStopICS(trip, stop) {
+        const land = isLandTrip(trip);
+        const resolvedDate = getResolvedStopDate(trip, stop);
+        if (!resolvedDate) return '';
+        const typeLabel = getStopTypeLabel(trip, stop.type);
+        const timeRange = String(stop.time || '');
+        const parts = timeRange.split(/–|-|to/i).map(x => x.trim());
+        const startTime = parts[0] || '';
+        const endTime = parts[1] || '';
+        const desc = [
+          `${trip.name} · Day ${stop.dayNum} (${typeLabel})`,
+          stop.excursion ? `${land ? 'Activity / Reservation' : 'Excursion'}: ${stop.excursion}` : '',
+          stop.notes || ''
+        ].filter(Boolean).join('\n');
+        const ev = buildICSEvent({
+          uid: `stop-${trip.id}-${stop.id}`,
+          summary: `${trip.name}: Day ${stop.dayNum} - ${stop.port}`,
+          startDate: resolvedDate,
+          endDate: resolvedDate,
+          startTime,
+          endTime,
+          location: stop.port || trip.departurePort || '',
+          description: desc
+        });
+        return wrapICSCalendar([ev], trip.name);
+      }
+
+      function buildSingleFlightICS(trip, fl) {
+        if (!fl || !fl.depDate) return '';
+        const route = [fl.depAirport, fl.arrAirport].filter(Boolean).join(' -> ');
+        const desc = [
+          fl.airline ? `Flight: ${fl.airline}` : '',
+          fl.confirmation ? `Confirmation: ${fl.confirmation}` : '',
+          fl.details || ''
+        ].filter(Boolean).join('\n');
+        const ev = buildICSEvent({
+          uid: `flight-${trip.id}-${fl.id}`,
+          summary: `${fl.label || 'Flight'}${route ? ' ' + route : ''}${fl.airline ? ' (' + fl.airline + ')' : ''}`,
+          startDate: fl.depDate,
+          endDate: fl.arrDate || fl.depDate,
+          startTime: fl.depTime || '',
+          endTime: fl.arrTime || '',
+          location: fl.depAirport || '',
+          description: desc,
+          alarm: '-PT2H'
+        });
+        return wrapICSCalendar([ev], `${trip.name} Flights`);
+      }
+
+      function buildSingleMilestoneICS(trip, ms) {
+        if (!ms || !ms.dueDate) return '';
+        const ev = buildICSEvent({
+          uid: `ms-${trip.id}-${ms.id}`,
+          summary: `${trip.name}: ${ms.label}`,
+          startDate: ms.dueDate,
+          endDate: ms.dueDate,
+          description: `Milestone for ${trip.name}`,
+          alarm: '-P1D'
+        });
+        return wrapICSCalendar([ev], trip.name);
+      }
+
+      function buildFullTripICS(trip) {
+        const land = isLandTrip(trip);
+        const events = [];
+        if (trip.sailDate) {
+          const tripDesc = [
+            land ? 'Road Trip / Getaway' : 'Cruise',
+            trip.ship ? `${land ? 'Hotel / Stay' : 'Ship'}: ${trip.ship}` : '',
+            trip.reservation ? `Confirmation: ${trip.reservation}` : '',
+            trip.cabin ? `${land ? 'Room' : 'Cabin'}: ${trip.cabin}` : '',
+            trip.parkingNote ? `${land ? 'Drive / Travel Note' : 'Parking'}: ${trip.parkingNote}` : '',
+            trip.notes || ''
+          ].filter(Boolean).join('\n');
+          events.push(buildICSEvent({
+            uid: `trip-${trip.id}`,
+            summary: trip.name,
+            startDate: trip.sailDate,
+            endDate: trip.returnDate || trip.sailDate,
+            location: trip.departurePort || trip.ship || '',
+            description: tripDesc,
+            alarm: '-P1D'
+          }));
+        }
+        (trip.itinerary || []).forEach(st => {
+          const resolvedDate = getResolvedStopDate(trip, st);
+          if (!resolvedDate) return;
+          const typeLabel = getStopTypeLabel(trip, st.type);
+          const timeRange = String(st.time || '');
+          const parts = timeRange.split(/–|-|to/i).map(x => x.trim());
+          const desc = [
+            `${trip.name} · Day ${st.dayNum} (${typeLabel})`,
+            st.excursion ? `${land ? 'Activity / Reservation' : 'Excursion'}: ${st.excursion}` : '',
+            st.notes || ''
+          ].filter(Boolean).join('\n');
+          events.push(buildICSEvent({
+            uid: `stop-${trip.id}-${st.id}`,
+            summary: `Day ${st.dayNum}: ${st.port}`,
+            startDate: resolvedDate,
+            endDate: resolvedDate,
+            startTime: parts[0] || '',
+            endTime: parts[1] || '',
+            location: st.port || trip.departurePort || '',
+            description: desc
+          }));
+        });
+        if (trip.includeFlights && Array.isArray(trip.flights)) {
+          trip.flights.forEach(fl => {
+            if (!fl.depDate) return;
+            const route = [fl.depAirport, fl.arrAirport].filter(Boolean).join(' -> ');
+            const desc = [
+              fl.airline ? `Flight: ${fl.airline}` : '',
+              fl.confirmation ? `Confirmation: ${fl.confirmation}` : '',
+              fl.details || ''
+            ].filter(Boolean).join('\n');
+            events.push(buildICSEvent({
+              uid: `flight-${trip.id}-${fl.id}`,
+              summary: `${fl.label || 'Flight'}${route ? ' ' + route : ''}`,
+              startDate: fl.depDate,
+              endDate: fl.arrDate || fl.depDate,
+              startTime: fl.depTime || '',
+              endTime: fl.arrTime || '',
+              location: fl.depAirport || '',
+              description: desc,
+              alarm: '-PT2H'
+            }));
+          });
+        }
+        (trip.milestones || []).forEach(ms => {
+          if (!ms.dueDate) return;
+          events.push(buildICSEvent({
+            uid: `ms-${trip.id}-${ms.id}`,
+            summary: `${trip.name}: ${ms.label}`,
+            startDate: ms.dueDate,
+            endDate: ms.dueDate,
+            description: `Milestone for ${trip.name}`,
+            alarm: '-P1D'
+          }));
+        });
+        return events.length ? wrapICSCalendar(events, trip.name) : '';
+      }
+
+      /* =========================================================
+         Shareable Preloaded Links (#trip= / #trips= — Zero Server)
+         ========================================================= */
+      function bytesToBase64Url(bytes) {
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+
+      function base64UrlToBytes(b64u) {
+        const padded = String(b64u || '').replace(/-/g, '+').replace(/_/g, '/');
+        const mod = padded.length % 4;
+        const full = mod ? padded + '='.repeat(4 - mod) : padded;
+        const bin = atob(full);
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out;
+      }
+
+      function utf8Encode(str) {
+        if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(str);
+        const esc = unescape(encodeURIComponent(str));
+        const out = new Uint8Array(esc.length);
+        for (let i = 0; i < esc.length; i++) out[i] = esc.charCodeAt(i);
+        return out;
+      }
+
+      function utf8Decode(bytes) {
+        if (typeof TextDecoder !== 'undefined') return new TextDecoder().decode(bytes);
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return decodeURIComponent(escape(bin));
+      }
+
+      async function compressBytesDeflateRaw(bytes) {
+        if (typeof CompressionStream === 'undefined' || typeof Response === 'undefined') return null;
+        try {
+          const cs = new CompressionStream('deflate-raw');
+          const writer = cs.writable.getWriter();
+          writer.write(bytes);
+          writer.close();
+          const buf = await new Response(cs.readable).arrayBuffer();
+          return new Uint8Array(buf);
+        } catch (e) {
+          return null;
+        }
+      }
+
+      async function decompressBytesDeflateRaw(bytes) {
+        if (typeof DecompressionStream === 'undefined' || typeof Response === 'undefined') {
+          throw new Error('DecompressionStream unavailable');
+        }
+        const ds = new DecompressionStream('deflate-raw');
+        const writer = ds.writable.getWriter();
+        writer.write(bytes);
+        writer.close();
+        const buf = await new Response(ds.readable).arrayBuffer();
+        return new Uint8Array(buf);
+      }
+
+      function buildShareTripPayload(tripIds, opts) {
+        const inc = Object.assign({ itinerary: true, budget: true, checklist: true }, opts || {});
+        const trips = state.cruises
+          .filter(c => tripIds.includes(c.id))
+          .map(c => ({
+            tripType: getTripType(c),
+            name: c.name,
+            line: c.line || '',
+            ship: c.ship || '',
+            colorAccent: c.colorAccent || 'ocean',
+            status: getCruiseStatus(c),
+            sailDate: c.sailDate || '',
+            returnDate: c.returnDate || '',
+            finalPaymentDate: c.finalPaymentDate || '',
+            departurePort: c.departurePort || '',
+            reservation: c.reservation || '',
+            cabin: c.cabin || '',
+            diningTime: c.diningTime || '',
+            parkingNote: c.parkingNote || '',
+            notes: c.notes || '',
+            homeSections: normalizeHomeSections(c.homeSections),
+            includeFlights: Boolean(inc.itinerary && c.includeFlights),
+            flights: (inc.itinerary && Array.isArray(c.flights)) ? c.flights.map(fl => Object.assign({}, fl)) : [],
+            itinerary: inc.itinerary ? (c.itinerary || []).map(st => Object.assign({}, st)) : [],
+            budgetItems: inc.budget ? (c.budgetItems || []).map(b => Object.assign({}, b)) : [],
+            packingItems: inc.checklist ? (c.packingItems || []).map(p => Object.assign({}, p)) : [],
+            milestones: inc.checklist ? (c.milestones || []).map(ms => Object.assign({}, ms)) : []
+          }));
+        /* Privacy guarantee: giftCards, cashEntries, and payments are NEVER included */
+        return { v: 1, trips };
+      }
+
+      async function encodeShareHash(payload) {
+        const json = JSON.stringify(payload);
+        const rawBytes = utf8Encode(json);
+        const key = (payload.trips && payload.trips.length === 1) ? 'trip' : 'trips';
+        const compressed = await compressBytesDeflateRaw(rawBytes);
+        if (compressed && compressed.length < rawBytes.length) {
+          return `#${key}=z1.${bytesToBase64Url(compressed)}`;
+        }
+        return `#${key}=j1.${bytesToBase64Url(rawBytes)}`;
+      }
+
+      async function decodeShareHash(hashStr) {
+        const clean = String(hashStr || '').replace(/^#/, '');
+        const m = /^(trip|trips)=((?:z1|j1)\.[A-Za-z0-9\-_]+)$/.exec(clean);
+        if (!m) return null;
+        const token = m[2];
+        const mode = token.slice(0, 2);
+        const dataPart = token.slice(3);
+        const bytes = base64UrlToBytes(dataPart);
+        const jsonBytes = mode === 'z1' ? await decompressBytesDeflateRaw(bytes) : bytes;
+        const parsed = JSON.parse(utf8Decode(jsonBytes));
+        if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.trips) || !parsed.trips.length) {
+          throw new Error('Invalid share payload');
+        }
+        const trips = parsed.trips.map((t, i) => normalizeCruise(Object.assign({}, t, { id: uid('trip' + i) }), i));
+        return { v: parsed.v || 1, trips };
+      }
+
+      function cloneIncomingTripWithFreshIds(trip, idx) {
+        const cloned = normalizeCruise(JSON.parse(JSON.stringify(trip)), idx);
+        cloned.id = uid('trip');
+        cloned.budgetItems = (cloned.budgetItems || []).map(b => Object.assign({}, b, { id: uid('b') }));
+        cloned.packingItems = (cloned.packingItems || []).map(p => Object.assign({}, p, { id: uid('p') }));
+        cloned.milestones = (cloned.milestones || []).map(ms => Object.assign({}, ms, { id: uid('ms') }));
+        cloned.itinerary = (cloned.itinerary || []).map(st => Object.assign({}, st, { id: uid('st') }));
+        cloned.flights = (cloned.flights || []).map(fl => Object.assign({}, fl, { id: uid('fl') }));
+        return cloned;
+      }
+
+      function getShareBaseUrl() {
+        try {
+          if (window.location && window.location.origin && window.location.origin !== 'null') {
+            return window.location.origin + window.location.pathname;
+          }
+          return (window.location && window.location.href ? window.location.href.split('#')[0].split('?')[0] : '');
+        } catch (e) {
+          return '';
+        }
+      }
+
+      function clearLocationHash() {
+        try {
+          if (window.history && window.history.replaceState) {
+            window.history.replaceState(null, '', window.location.pathname + window.location.search);
+          } else {
+            window.location.hash = '';
+          }
+        } catch (e) { /* ignore in restricted contexts */ }
+      }
+
+      async function checkIncomingShareHash() {
+        const h = (window.location && window.location.hash) || '';
+        if (!/^#(trip|trips)=/.test(h)) return;
+        try {
+          const decoded = await decodeShareHash(h);
+          if (!decoded || !decoded.trips.length) {
+            clearLocationHash();
+            return;
+          }
+          openIncomingShareModal(decoded.trips);
+        } catch (e) {
+          clearLocationHash();
+          showToast('That share link could not be read or was cut off.');
+        }
+      }
+
+      function openIncomingShareModal(incomingTrips) {
+        openModal(`
+          <div class="modal-header">
+            <h3 class="modal-title" id="modal-title">Shared ${incomingTrips.length === 1 ? 'Trip' : 'Trips'} Ready to Add</h3>
+            <button class="icon-circle-btn" type="button" id="m-close-x">&times;</button>
+          </div>
+          <p style="margin:0 0 12px;color:var(--text-secondary);font-size:0.9rem;">
+            Your existing saved trips and gift cards will <strong>not</strong> be touched or overwritten.
+          </p>
+          <div style="margin-bottom:14px;">
+            ${incomingTrips.map(t => {
+              const land = isLandTrip(t);
+              const parts = [
+                t.sailDate ? formatDisplayDate(t.sailDate) : 'Date TBD',
+                t.itinerary.length ? `${t.itinerary.length} stops` : '',
+                t.budgetItems.length ? `${t.budgetItems.length} budget` : '',
+                (t.includeFlights && t.flights.length) ? `${t.flights.length} flights` : ''
+              ].filter(Boolean).join(' · ');
+              return `
+                <div class="switcher-item" style="cursor:default;">
+                  <span style="display:flex;align-items:center;gap:10px;min-width:0;">
+                    <span class="cruise-dot" style="background:${getAccentHex(t.colorAccent)}"></span>
+                    <span style="min-width:0;">
+                      <strong style="display:block;font-size:0.95rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(t.name)}</strong>
+                      <span style="font-size:0.8rem;color:var(--text-muted);">${escapeHtml(parts)}</span>
+                    </span>
+                  </span>
+                  <span class="badge ${land ? 'badge-type-land' : 'badge-type-cruise'}">${getTripIconSvg(t, 13)}${escapeHtml(getTripTypeLabel(t))}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-soft" type="button" id="inc-skip">Skip</button>
+            <button class="btn btn-primary" type="button" id="inc-add">Add to My Trips</button>
+          </div>
+        `);
+        const dismiss = () => { clearLocationHash(); closeModal(); };
+        document.getElementById('m-close-x').addEventListener('click', dismiss);
+        document.getElementById('inc-skip').addEventListener('click', dismiss);
+        document.getElementById('inc-add').addEventListener('click', () => {
+          const added = incomingTrips.map((t, i) => cloneIncomingTripWithFreshIds(t, state.cruises.length + i));
+          added.forEach(t => state.cruises.push(t));
+          if (added.length) state.activeCruiseId = added[0].id;
+          saveState();
+          clearLocationHash();
+          closeModal();
+          switchTab('home');
+          showToast(`Added ${added.length} shared ${added.length === 1 ? 'trip' : 'trips'}!`);
+        });
+      }
+
+      function openShareLinkModal(preselectIds) {
+        const selectedIds = new Set(Array.isArray(preselectIds) && preselectIds.length ? preselectIds : [getActiveCruise().id]);
+        const opts = { itinerary: true, budget: true, checklist: true };
+        let currentUrl = '';
+
+        openModal(`
+          <div class="modal-header">
+            <h3 class="modal-title" id="modal-title">Share Preloaded Link</h3>
+            <button class="icon-circle-btn" type="button" id="m-close-x">&times;</button>
+          </div>
+          <p class="privacy-note">Gift card numbers &amp; PINs are never included in share links for your security.</p>
+          <div class="home-sections-head" style="margin-bottom:6px;">
+            <strong style="font-size:0.86rem;">Choose Trips</strong>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-sm btn-soft" type="button" id="sl-all" style="min-height:30px;padding:0 10px;font-size:0.78rem;">Select All</button>
+              <button class="btn btn-sm btn-soft" type="button" id="sl-clear" style="min-height:30px;padding:0 10px;font-size:0.78rem;">Clear</button>
+            </div>
+          </div>
+          <div id="sl-trip-list" style="max-height:170px;overflow-y:auto;margin-bottom:12px;">
+            ${state.cruises.map(c => `
+              <label class="share-trip-row" for="sl-trip-${escapeHtml(c.id)}">
+                <input id="sl-trip-${escapeHtml(c.id)}" type="checkbox" data-sl-trip="${escapeHtml(c.id)}" ${selectedIds.has(c.id) ? 'checked' : ''}>
+                <span style="flex:1;min-width:0;">
+                  <strong style="display:block;font-size:0.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(c.name)}</strong>
+                  <span style="font-size:0.78rem;color:var(--text-muted);">${escapeHtml(c.sailDate ? formatDisplayDate(c.sailDate) : 'Date TBD')}</span>
+                </span>
+                <span class="badge ${isLandTrip(c) ? 'badge-type-land' : 'badge-type-cruise'}">${getTripIconSvg(c, 12)}${escapeHtml(getTripTypeLabel(c))}</span>
+              </label>
+            `).join('')}
+          </div>
+          <div class="home-sections-box">
+            <strong style="display:block;font-size:0.84rem;margin-bottom:6px;">Include Details</strong>
+            <div class="home-sections-grid">
+              <label class="hs-check" for="sl-inc-it"><input id="sl-inc-it" type="checkbox" checked><span>Itinerary &amp; Flights</span></label>
+              <label class="hs-check" for="sl-inc-bu"><input id="sl-inc-bu" type="checkbox" checked><span>Budget Items</span></label>
+              <label class="hs-check" for="sl-inc-ch"><input id="sl-inc-ch" type="checkbox" checked><span>Checklist &amp; Packing</span></label>
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <label for="sl-url-box" style="margin:0;">Preloaded Link</label>
+              <span id="sl-size-badge" class="badge badge-pool">Ready</span>
+            </div>
+            <textarea id="sl-url-box" class="share-link-box" readonly></textarea>
+          </div>
+          <div class="modal-footer" style="margin-top:10px;">
+            <button class="btn btn-soft" type="button" id="m-cancel">Close</button>
+            <button class="btn btn-primary" type="button" id="sl-copy">Copy Link</button>
+          </div>
+        `);
+
+        const rebuild = async () => {
+          const urlBox = document.getElementById('sl-url-box');
+          const badge = document.getElementById('sl-size-badge');
+          if (!urlBox || !badge) return;
+          const ids = Array.from(selectedIds);
+          if (!ids.length) {
+            currentUrl = '';
+            urlBox.value = 'Select at least one trip above.';
+            badge.className = 'badge badge-looking';
+            badge.textContent = '0 trips';
+            return;
+          }
+          const payload = buildShareTripPayload(ids, opts);
+          const hash = await encodeShareHash(payload);
+          const base = getShareBaseUrl();
+          currentUrl = base + hash;
+          urlBox.value = currentUrl;
+          const len = currentUrl.length;
+          if (len > 4500) {
+            badge.className = 'badge badge-looking';
+            badge.textContent = `~${len.toLocaleString()} chars · Long (try fewer trips or .json)`;
+          } else {
+            badge.className = 'badge badge-savings';
+            badge.textContent = `~${len.toLocaleString()} chars · Great for texting`;
+          }
+        };
+
+        document.querySelectorAll('[data-sl-trip]').forEach(box => {
+          box.addEventListener('change', () => {
+            if (box.checked) selectedIds.add(box.dataset.slTrip);
+            else selectedIds.delete(box.dataset.slTrip);
+            rebuild();
+          });
+        });
+        document.getElementById('sl-all').addEventListener('click', () => {
+          state.cruises.forEach(c => selectedIds.add(c.id));
+          document.querySelectorAll('[data-sl-trip]').forEach(box => { box.checked = true; });
+          rebuild();
+        });
+        document.getElementById('sl-clear').addEventListener('click', () => {
+          selectedIds.clear();
+          document.querySelectorAll('[data-sl-trip]').forEach(box => { box.checked = false; });
+          rebuild();
+        });
+        document.getElementById('sl-inc-it').addEventListener('change', e => { opts.itinerary = e.target.checked; rebuild(); });
+        document.getElementById('sl-inc-bu').addEventListener('change', e => { opts.budget = e.target.checked; rebuild(); });
+        document.getElementById('sl-inc-ch').addEventListener('change', e => { opts.checklist = e.target.checked; rebuild(); });
+        document.getElementById('sl-url-box').addEventListener('focus', e => e.target.select());
+        document.getElementById('sl-copy').addEventListener('click', () => {
+          if (!currentUrl) { showToast('Select at least one trip'); return; }
+          copyTextSafe(currentUrl, 'Share link copied!');
+        });
+        document.getElementById('m-close-x').addEventListener('click', closeModal);
+        document.getElementById('m-cancel').addEventListener('click', closeModal);
+        rebuild();
+      }
+
+      function downloadICS(icsText, filename, toastLabel) {
+        if (!icsText) {
+          showToast('Add a date first to export to calendar');
+          return;
+        }
+        const blob = new Blob([icsText], { type: 'text/calendar;charset=utf-8' });
+        downloadBlob(blob, filename);
+        if (toastLabel) showToast(toastLabel);
       }
 
       function normalizeFlight(fl, idx) {
@@ -1771,6 +2456,7 @@
                 { id: 's5', dayNum: 5, date: '2028-07-05', type: 'sea', port: 'Fun Day at Sea', time: 'All Day', excursion: '', notes: 'Pack bags tonight.' },
                 { id: 's6', dayNum: 6, date: '2028-07-06', type: 'debark', port: 'Galveston, TX', time: 'Arrives 8:00 AM', excursion: '', notes: '' }
               ],
+              homeSections: defaultHomeSections(),
               includeFlights: false,
               flights: [],
               drinkCalc: defaultDrinkCalc()
@@ -1809,6 +2495,7 @@
                 { id: 's24', dayNum: 4, date: '2027-10-19', type: 'sea', port: 'Fun Day at Sea', time: 'All Day', excursion: '', notes: '' },
                 { id: 's25', dayNum: 5, date: '2027-10-20', type: 'debark', port: 'Galveston, TX', time: 'Arrives 8:00 AM', excursion: '', notes: '' }
               ],
+              homeSections: defaultHomeSections(),
               includeFlights: false,
               flights: [],
               drinkCalc: defaultDrinkCalc()
@@ -1856,6 +2543,7 @@
               packingItems: [],
               milestones: buildDefaultMilestones('', ''),
               itinerary: [],
+              homeSections: defaultHomeSections(),
               includeFlights: false,
               flights: [],
               drinkCalc: defaultDrinkCalc()
@@ -1947,6 +2635,7 @@
             excursion: String(s.excursion || ''),
             notes: String(s.notes || '')
           })) : [],
+          homeSections: normalizeHomeSections(obj.homeSections),
           includeFlights: Boolean(obj.includeFlights),
           flights: Array.isArray(obj.flights) ? obj.flights.map((fl, i) => normalizeFlight(fl, i)) : [],
           drinkCalc: Object.assign(defaultDrinkCalc(), obj.drinkCalc && typeof obj.drinkCalc === 'object' ? obj.drinkCalc : {})
@@ -2247,6 +2936,13 @@
             <button class="btn ${isDanger ? 'btn-danger-soft' : 'btn-primary'}" type="button" id="m-confirm">${escapeHtml(confirmLabel)}</button>
           </div>
         `);
+        const hsAllBtn = document.getElementById('cm-hs-select-all');
+        if (hsAllBtn) hsAllBtn.addEventListener('click', () => {
+          ['hs-countdown', 'hs-savings', 'hs-flights', 'hs-details', 'hs-extras'].forEach(id => {
+            const box = document.getElementById(id);
+            if (box) box.checked = true;
+          });
+        });
         document.getElementById('m-close-x').addEventListener('click', closeModal);
         document.getElementById('m-cancel').addEventListener('click', closeModal);
         document.getElementById('m-confirm').addEventListener('click', () => {
@@ -2297,6 +2993,12 @@
       function renderHome() {
         const c = getActiveCruise();
         const land = isLandTrip(c);
+        const hs = normalizeHomeSections(c.homeSections);
+        const showSavings = hs.savings;
+        const showFlights = Boolean(c.includeFlights && hs.flights);
+        const showDetails = hs.details;
+        const showExtras = Boolean(!land && hs.extras);
+        const anyBodyCard = showSavings || showFlights || showDetails || showExtras;
         const m = computeMetrics(c, includeSharedInBudget);
         const status = getCruiseStatus(c);
         const stMeta = getStatusMeta(status);
@@ -2340,6 +3042,7 @@
                   </div>
                 </div>
                 ${s.notes ? `<div style="font-size:0.84rem;color:var(--text-secondary);">${escapeHtml(s.notes)}</div>` : ''}
+                ${resolvedDate ? `<div class="item-actions"><span></span><button class="btn btn-sm btn-soft" type="button" data-ics-stop="${escapeHtml(s.id)}">+ Calendar</button></div>` : ''}
               </div>
             `;
             }).join('')
@@ -2373,10 +3076,10 @@
                 <button class="hero-btn hero-btn-icon" type="button" id="home-btn-more" aria-label="More trip actions">&bull;&bull;&bull;</button>
               </div>
             </div>
-            ${countdownHtml}
+            ${hs.countdown ? countdownHtml : ''}
           </div>
 
-          <div class="card">
+          ${showSavings ? `<div class="card">
             <div class="section-head" style="margin-bottom:10px;">
               <div>
                 <h2 class="section-title">${land ? 'Trip Savings Progress' : 'Cruise Savings Progress'}</h2>
@@ -2406,9 +3109,9 @@
               <span>Checklist: <strong style="color:var(--text);">${m.msDone}/${m.msTotal}</strong> milestones · <strong style="color:var(--text);">${m.packDone}/${m.packTotal}</strong> packed</span>
               <button class="btn btn-sm btn-soft" type="button" id="home-go-checklist">View Checklist</button>
             </div>
-          </div>
+          </div>` : ''}
 
-          ${c.includeFlights ? `
+          ${showFlights ? `
           <div class="card" id="card-flights">
             <div class="section-head" style="margin-bottom:10px;">
               <div>
@@ -2441,10 +3144,10 @@
                       </div>
                     ` : ''}
                     ${fl.details ? `<div style="font-size:0.82rem;color:var(--text-muted);">${escapeHtml(fl.details)}</div>` : ''}
-                    ${fl.confirmation ? `
+                    ${(fl.confirmation || fl.depDate) ? `
                       <div class="item-actions">
-                        <span></span>
-                        <button class="btn btn-sm btn-soft" type="button" data-copy-flight-conf="${escapeHtml(fl.id)}">Copy Conf #</button>
+                        ${fl.depDate ? `<button class="btn btn-sm btn-soft" type="button" data-ics-flight="${escapeHtml(fl.id)}">+ Calendar</button>` : '<span></span>'}
+                        ${fl.confirmation ? `<button class="btn btn-sm btn-soft" type="button" data-copy-flight-conf="${escapeHtml(fl.id)}">Copy Conf #</button>` : ''}
                       </div>
                     ` : ''}
                   </div>
@@ -2459,7 +3162,7 @@
           </div>
           ` : ''}
 
-          <div class="disclosure ${openPanels.ports ? 'open' : ''}" id="disc-ports">
+          ${showDetails ? `<div class="disclosure ${openPanels.ports ? 'open' : ''}" id="disc-ports">
             <button class="disclosure-trigger" type="button" data-toggle-panel="ports">
               <div>
                 <div class="disclosure-title">${land ? 'Days, Stops &amp; Trip Notes' : 'Ports &amp; Trip Notes'}</div>
@@ -2490,7 +3193,10 @@
               ${c.notes ? `<p style="margin:0 0 14px;font-size:0.88rem;color:var(--text-secondary);background:var(--surface-alt);padding:10px 12px;border-radius:10px;">${escapeHtml(c.notes)}</p>` : ''}
               <div class="section-head">
                 <div style="font-weight:700;font-size:0.94rem;">${land ? 'Daily Itinerary' : 'Itinerary Stops'}</div>
-                <button class="btn btn-sm btn-primary" type="button" id="btn-add-stop">+ Add ${land ? 'Day / Stop' : 'Stop'}</button>
+                <div class="btn-row">
+                  <button class="btn btn-sm btn-soft" type="button" id="btn-export-trip-ics">Export to Calendar (.ics)</button>
+                  <button class="btn btn-sm btn-primary" type="button" id="btn-add-stop">+ Add ${land ? 'Day / Stop' : 'Stop'}</button>
+                </div>
               </div>
               ${c.itinerary.length ? `
                 <div class="itinerary-rollup">
@@ -2503,7 +3209,9 @@
             </div>
           </div>
 
-          ${!land ? `<div class="disclosure ${openPanels.extras ? 'open' : ''}" id="disc-extras">
+          ` : ''}
+
+          ${showExtras ? `<div class="disclosure ${openPanels.extras ? 'open' : ''}" id="disc-extras">
             <button class="disclosure-trigger" type="button" data-toggle-panel="extras">
               <div>
                 <div class="disclosure-title">Optional Extras</div>
@@ -2591,13 +3299,45 @@
               ` : ''}
             </div>
           </div>` : ''}
+
+          ${!anyBodyCard ? `
+            <div class="card">
+              <div class="empty-state">
+                <p style="margin:0 0 10px;">Your Home cards are hidden right now — all your data is still safe in the tabs below.</p>
+                <button class="btn btn-sm btn-primary" type="button" id="btn-edit-home-sections">Choose Home Sections</button>
+              </div>
+            </div>
+          ` : ''}
         `;
 
         document.getElementById('home-btn-edit').addEventListener('click', () => openCruiseModal(c.id));
         document.getElementById('home-btn-more').addEventListener('click', () => openCruiseMoreSheet(c.id));
-        document.getElementById('home-go-budget').addEventListener('click', () => switchTab('budget'));
-        document.getElementById('home-go-checklist').addEventListener('click', () => switchTab('checklist'));
-        document.getElementById('btn-add-stop').addEventListener('click', () => openStopModal(null));
+        const goBudgetBtn = document.getElementById('home-go-budget');
+        if (goBudgetBtn) goBudgetBtn.addEventListener('click', () => switchTab('budget'));
+        const goCheckBtn = document.getElementById('home-go-checklist');
+        if (goCheckBtn) goCheckBtn.addEventListener('click', () => switchTab('checklist'));
+        const addStopBtn = document.getElementById('btn-add-stop');
+        if (addStopBtn) addStopBtn.addEventListener('click', () => openStopModal(null));
+        const editHomeSecBtn = document.getElementById('btn-edit-home-sections');
+        if (editHomeSecBtn) editHomeSecBtn.addEventListener('click', () => openCruiseModal(c.id));
+        const exportTripIcsBtn = document.getElementById('btn-export-trip-ics');
+        if (exportTripIcsBtn) exportTripIcsBtn.addEventListener('click', () => {
+          downloadICS(buildFullTripICS(c), `${slugify(c.name)}.ics`, 'Calendar file ready!');
+        });
+        el.querySelectorAll('[data-ics-stop]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const st = c.itinerary.find(x => x.id === btn.dataset.icsStop);
+            if (!st) return;
+            downloadICS(buildSingleStopICS(c, st), `${slugify(c.name)}-day-${st.dayNum}.ics`, 'Stop added to calendar file!');
+          });
+        });
+        el.querySelectorAll('[data-ics-flight]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const fl = (c.flights || []).find(x => x.id === btn.dataset.icsFlight);
+            if (!fl) return;
+            downloadICS(buildSingleFlightICS(c, fl), `${slugify(fl.label || 'flight')}.ics`, 'Flight added to calendar file!');
+          });
+        });
 
         el.querySelectorAll('[data-toggle-panel]').forEach(btn => {
           btn.addEventListener('click', () => {
@@ -3054,7 +3794,10 @@
                     <div class="check-text">${escapeHtml(ms.label)}</div>
                     <div class="check-meta">${ms.dueDate ? escapeHtml(formatDisplayDate(ms.dueDate)) : 'No due date'}</div>
                   </div>
-                  <button class="btn btn-sm btn-soft" type="button" data-edit-ms="${escapeHtml(ms.id)}">Edit</button>
+                  <div style="display:flex;gap:6px;flex-shrink:0;">
+                    ${ms.dueDate ? `<button class="btn btn-sm btn-soft" type="button" data-ics-ms="${escapeHtml(ms.id)}" aria-label="Add milestone to calendar">+ Cal</button>` : ''}
+                    <button class="btn btn-sm btn-soft" type="button" data-edit-ms="${escapeHtml(ms.id)}">Edit</button>
+                  </div>
                 </div>
               `).join('') : `<div class="empty-state">No milestones yet.</div>`}
             </div>
@@ -3153,6 +3896,11 @@
             renderChecklist();
           });
         });
+        el.querySelectorAll('[data-ics-ms]').forEach(b => b.addEventListener('click', () => {
+          const ms = c.milestones.find(x => x.id === b.dataset.icsMs);
+          if (!ms) return;
+          downloadICS(buildSingleMilestoneICS(c, ms), `${slugify(ms.label)}.ics`, 'Milestone added to calendar file!');
+        }));
         el.querySelectorAll('[data-edit-ms]').forEach(b => b.addEventListener('click', () => openMilestoneModal(b.dataset.editMs)));
 
         el.querySelectorAll('[data-toggle-pack]').forEach(el2 => {
@@ -3217,8 +3965,9 @@
                 </div>
                 <div class="item-actions">
                   <span style="font-size:0.82rem;color:var(--text-muted);">${formatMoneyShort(m.saved)} / ${formatMoneyShort(m.goal)} (${m.pct}%)</span>
-                  <div style="display:flex;gap:6px;">
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
                     <button class="btn btn-sm ${isActive ? 'btn-soft' : 'btn-primary'}" type="button" data-select-cruise="${escapeHtml(c.id)}">${isActive ? 'Viewing' : 'Switch'}</button>
+                    <button class="btn btn-sm btn-soft" type="button" data-share-link="${escapeHtml(c.id)}">Share Link</button>
                     <button class="btn btn-sm btn-soft" type="button" data-more-cruise="${escapeHtml(c.id)}" aria-label="More actions">&bull;&bull;&bull;</button>
                   </div>
                 </div>
@@ -3233,6 +3982,14 @@
                 <p class="section-sub">Send to Mike/Debbie, share a blank copy, or back up your trips.</p>
               </div>
             </div>
+
+            <button class="action-tile" type="button" id="btn-share-preloaded">
+              <div>
+                <div class="action-tile-title">Share Preloaded Link (1 or More Trips)</div>
+                <div class="action-tile-sub">Creates a compact link you can text — gift cards &amp; PINs are never included.</div>
+              </div>
+              <span class="badge badge-booked">Link</span>
+            </button>
 
             <button class="action-tile" type="button" id="btn-share-clean">
               <div>
@@ -3293,7 +4050,10 @@
           saveState();
           switchTab('home');
         }));
+        el.querySelectorAll('[data-share-link]').forEach(b => b.addEventListener('click', () => openShareLinkModal([b.dataset.shareLink])));
         el.querySelectorAll('[data-more-cruise]').forEach(b => b.addEventListener('click', () => openCruiseMoreSheet(b.dataset.moreCruise)));
+        const preloadedBtn = document.getElementById('btn-share-preloaded');
+        if (preloadedBtn) preloadedBtn.addEventListener('click', () => openShareLinkModal([getActiveCruise().id]));
 
         document.getElementById('btn-share-clean').addEventListener('click', () => {
           const url = getCleanShareUrl();
@@ -3490,6 +4250,8 @@
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;">
             <button class="btn btn-soft btn-block" type="button" id="more-edit">Edit Trip Details</button>
+            <button class="btn btn-soft btn-block" type="button" id="more-share-link">Share Link</button>
+            <button class="btn btn-soft btn-block" type="button" id="more-ics">Export to Calendar (.ics)</button>
             <button class="btn btn-soft btn-block" type="button" id="more-dup">Duplicate Trip</button>
             ${st !== 'canceled'
               ? `<button class="btn btn-soft btn-block" type="button" id="more-cancel">Mark as Canceled</button>`
@@ -3500,6 +4262,11 @@
         `);
         document.getElementById('m-close-x').addEventListener('click', closeModal);
         document.getElementById('more-edit').addEventListener('click', () => openCruiseModal(c.id));
+        document.getElementById('more-share-link').addEventListener('click', () => openShareLinkModal([c.id]));
+        document.getElementById('more-ics').addEventListener('click', () => {
+          closeModal();
+          downloadICS(buildFullTripICS(c), `${slugify(c.name)}.ics`, 'Calendar file ready!');
+        });
         document.getElementById('more-dup').addEventListener('click', () => {
           const copy = JSON.parse(JSON.stringify(c));
           copy.id = uid('cruise');
@@ -3580,6 +4347,7 @@
         };
         let pickedAccent = data.colorAccent || 'ocean';
         let pickedType = getTripType(data);
+        const hs = normalizeHomeSections(data.homeSections);
 
         openModal(`
           <div class="modal-header">
@@ -3628,6 +4396,19 @@
               <span style="display:block;font-size:0.78rem;color:var(--text-muted);margin-top:2px;">Optional — turn off anytime to hide without deleting saved flights.</span>
             </span>
           </label>
+          <div class="home-sections-box">
+            <div class="home-sections-head">
+              <strong style="font-size:0.86rem;">Show on Home Screen</strong>
+              <button class="btn btn-sm btn-soft" type="button" id="cm-hs-select-all" style="min-height:32px;padding:0 10px;font-size:0.78rem;">Select All</button>
+            </div>
+            <div class="home-sections-grid">
+              <label class="hs-check" for="hs-countdown"><input id="hs-countdown" type="checkbox" ${hs.countdown ? 'checked' : ''}><span>Countdown</span></label>
+              <label class="hs-check" for="hs-savings"><input id="hs-savings" type="checkbox" ${hs.savings ? 'checked' : ''}><span>Budget Summary</span></label>
+              <label class="hs-check" for="hs-flights"><input id="hs-flights" type="checkbox" ${hs.flights ? 'checked' : ''}><span>Flights Card</span></label>
+              <label class="hs-check" for="hs-details"><input id="hs-details" type="checkbox" ${hs.details ? 'checked' : ''}><span>Details &amp; Stops</span></label>
+              <label class="hs-check" id="hs-extras-wrap" for="hs-extras" style="${pickedType === 'land' ? 'display:none;' : ''}"><input id="hs-extras" type="checkbox" ${hs.extras ? 'checked' : ''}><span>Optional Extras</span></label>
+            </div>
+          </div>
           <div class="field"><label for="cm-notes">Notes</label><textarea id="cm-notes">${escapeHtml(data.notes)}</textarea></div>
           <div class="modal-footer">
             <button class="btn btn-soft" type="button" id="m-cancel">Cancel</button>
@@ -3648,6 +4429,8 @@
           document.getElementById('cm-dining').placeholder = isLand ? 'e.g. 3 PM / 11 AM' : 'e.g. Your Time Dining';
           document.getElementById('lbl-cm-parking').textContent = isLand ? 'Drive / Travel Note' : 'Parking Note';
           document.getElementById('cm-parking').placeholder = isLand ? 'Departure time, route, parking' : 'Port vs. shuttle parking';
+          const exWrap = document.getElementById('hs-extras-wrap');
+          if (exWrap) exWrap.style.display = isLand ? 'none' : 'flex';
         };
 
         document.querySelectorAll('[data-trip-type]').forEach(btn => btn.addEventListener('click', () => {
@@ -3686,6 +4469,13 @@
               diningTime: document.getElementById('cm-dining').value.trim(),
               parkingNote: document.getElementById('cm-parking').value.trim(),
               colorAccent: pickedAccent,
+              homeSections: {
+                countdown: Boolean(document.getElementById('hs-countdown').checked),
+                savings: Boolean(document.getElementById('hs-savings').checked),
+                flights: Boolean(document.getElementById('hs-flights').checked),
+                details: Boolean(document.getElementById('hs-details').checked),
+                extras: Boolean(document.getElementById('hs-extras').checked)
+              },
               includeFlights: Boolean(document.getElementById('cm-include-flights').checked),
               notes: document.getElementById('cm-notes').value.trim()
             });
@@ -3706,6 +4496,13 @@
               diningTime: document.getElementById('cm-dining').value.trim(),
               parkingNote: document.getElementById('cm-parking').value.trim(),
               colorAccent: pickedAccent,
+              homeSections: {
+                countdown: Boolean(document.getElementById('hs-countdown').checked),
+                savings: Boolean(document.getElementById('hs-savings').checked),
+                flights: Boolean(document.getElementById('hs-flights').checked),
+                details: Boolean(document.getElementById('hs-details').checked),
+                extras: Boolean(document.getElementById('hs-extras').checked)
+              },
               includeFlights: Boolean(document.getElementById('cm-include-flights').checked),
               flights: [],
               notes: document.getElementById('cm-notes').value.trim(),
@@ -4226,6 +5023,7 @@
         state = loadState();
         initTheme();
         renderCurrentView();
+        checkIncomingShareHash();
 
         document.querySelectorAll('.d-tab, .m-tab').forEach(btn => {
           btn.addEventListener('click', () => switchTab(btn.dataset.tab));
