@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="Cruise Organizer">
+  <meta name="apple-mobile-web-app-title" content="Trip Organizer">
   <meta name="theme-color" content="#0F5C7A" id="meta-theme-color">
-  <title>Cruise Organizer — Simplified Edition Demo</title>
+  <title>Trip Organizer — Simplified Edition</title>
   <style>
     :root {
       --bg: #F6F7F4;
@@ -1123,6 +1123,63 @@
       flex-shrink: 0;
     }
 
+    /* Trip Type Badges & Itinerary Controls */
+    .badge-type-cruise {
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+    .badge-type-land {
+      background: var(--amber-soft);
+      color: var(--amber);
+    }
+    .itinerary-rollup {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: var(--surface-alt);
+      border-radius: var(--radius-sm);
+      padding: 9px 12px;
+      margin-bottom: 12px;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+    .itinerary-rollup strong { color: var(--text); }
+    .stop-reorder {
+      display: inline-flex;
+      gap: 4px;
+      align-items: center;
+    }
+    .stop-reorder .btn-icon {
+      width: 34px;
+      min-height: 34px;
+      font-size: 0.9rem;
+      padding: 0;
+    }
+    .trip-type-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .trip-type-opt {
+      min-height: 46px;
+      border-radius: var(--radius-sm);
+      border: 2px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text-secondary);
+      font-weight: 700;
+      font-size: 0.9rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: all 0.15s ease;
+    }
+    .trip-type-opt.selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
     /* Print Styles */
     @media print {
       .app-header, .desktop-tabs, .mobile-nav, .hero-actions, .demo-banner, .btn, .inline-add, .modal-backdrop, .toast-wrap {
@@ -1139,7 +1196,7 @@
   <header class="app-header">
     <div class="header-inner">
       <div class="brand-group">
-        <div class="brand-mark" aria-hidden="true">
+        <div class="brand-mark" id="brand-mark" aria-hidden="true">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="5" r="2.2"></circle>
             <line x1="12" y1="7.2" x2="12" y2="21"></line>
@@ -1147,7 +1204,7 @@
             <line x1="8" y1="10" x2="16" y2="10"></line>
           </svg>
         </div>
-        <span class="demo-tag">Simplified Demo</span>
+        <span class="demo-tag">Trip Organizer</span>
       </div>
 
       <button class="trip-pill-btn" id="btn-open-switcher" type="button" aria-label="Switch active cruise">
@@ -1176,7 +1233,7 @@
 
   <main class="app-main">
     <div id="fresh-banner" class="demo-banner" style="display:none;">
-      <span><strong>Clean Slate Mode:</strong> Ready to add your own cruise! Data saves only on this device.</span>
+      <span><strong>Clean Slate Mode:</strong> Ready to add your own trip! Data saves only on this device.</span>
       <button class="btn btn-sm btn-soft" id="btn-banner-close" type="button">Got it</button>
     </div>
 
@@ -1205,7 +1262,7 @@
     </button>
   </nav>
 
-  <input type="file" id="import-file-input" accept=".json,application/json" style="display:none">
+  <input type="file" id="import-file-input" accept=".json,application/json,text/plain" style="display:none">
 
   <div class="modal-backdrop" id="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="modal-sheet" id="modal-sheet"></div>
@@ -1236,6 +1293,136 @@
         { value: 'sea', label: 'Sea Day' },
         { value: 'debark', label: 'Debarkation' }
       ];
+      const LAND_STOP_TYPES = [
+        { value: 'embark', label: 'Check-In' },
+        { value: 'port', label: 'Stay / Explore' },
+        { value: 'activity', label: 'Activity' },
+        { value: 'travel', label: 'Travel / Drive' },
+        { value: 'sea', label: 'Free Day' },
+        { value: 'debark', label: 'Check-Out' }
+      ];
+      const VALID_STOP_TYPES = ['embark', 'port', 'sea', 'debark', 'activity', 'travel'];
+      const LAND_BUDGET_LABELS = {
+        'Cruise Fare': 'Lodging / Stay',
+        'Gratuities': 'Tips / Resort Fees',
+        'Excursions': 'Activities / Tours',
+        'Wi-Fi/Drinks': 'Dining / Drinks',
+        'Flights/Hotel': 'Drive / Gas / Flights',
+        'Spending Money': 'Spending Money',
+        'Protection': 'Travel Protection',
+        'Other': 'Other'
+      };
+      const LAND_STARTER_PACKING = [
+        { text: 'Driver license / photo IDs & hotel confirmation', category: 'Documents', quick: true },
+        { text: 'Auto insurance card & roadside info', category: 'Documents', quick: false },
+        { text: 'Comfy walking shoes & daytime outfits', category: 'Clothing', quick: true },
+        { text: 'Evening / dinner outfit', category: 'Formal & Theme', quick: false },
+        { text: 'Daily medications & toiletries', category: 'Toiletries & Meds', quick: true },
+        { text: 'Sunscreen & sunglasses', category: 'Toiletries & Meds', quick: true },
+        { text: 'Phone chargers + car charger / power bank', category: 'Electronics', quick: true },
+        { text: 'Reusable water bottles & road snacks', category: 'Cabin Hacks', quick: false },
+        { text: 'Small day bag / tote', category: 'Cabin Hacks', quick: false }
+      ];
+
+      function getTripType(trip) {
+        return (trip && trip.tripType === 'land') ? 'land' : 'cruise';
+      }
+
+      function isLandTrip(trip) {
+        return getTripType(trip) === 'land';
+      }
+
+      function getTripTypeLabel(trip) {
+        return isLandTrip(trip) ? 'Road Trip' : 'Cruise';
+      }
+
+      function getTripIconSvg(tripOrType, size) {
+        const px = Number(size) || 14;
+        const type = (typeof tripOrType === 'string') ? tripOrType : getTripType(tripOrType);
+        if (type === 'land') {
+          return `<svg class="trip-type-icon trip-icon-car" width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17H3v-5l2-5h14l2 5v5h-2"></path><line x1="5" y1="12" x2="19" y2="12"></line><circle cx="7.5" cy="17" r="2"></circle><circle cx="16.5" cy="17" r="2"></circle></svg>`;
+        }
+        return `<svg class="trip-type-icon trip-icon-anchor" width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2.2"></circle><line x1="12" y1="7.2" x2="12" y2="21"></line><path d="M5 13a7 7 0 0 0 14 0"></path><line x1="8" y1="10" x2="16" y2="10"></line></svg>`;
+      }
+
+      function getPlaneIconSvg(size) {
+        const px = Number(size) || 16;
+        return `<svg class="trip-type-icon flight-icon-plane" width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.2-1.1.7l-1.2 2.6 5.2 2.9L5 15l-2.6-.7-1.4 1.4 4.1 2.2 2.2 4.1 1.4-1.4L8 18l2.6-2.7 2.9 5.2 2.6-1.2c.5-.2.8-.6.7-1.1z"></path></svg>`;
+      }
+
+      function normalizeFlight(fl, idx) {
+        const f = fl && typeof fl === 'object' ? fl : {};
+        return {
+          id: f.id || uid('fl' + (idx || 0)),
+          label: String(f.label || 'Outbound'),
+          airline: String(f.airline || ''),
+          confirmation: String(f.confirmation || ''),
+          depAirport: String(f.depAirport || ''),
+          depDate: String(f.depDate || ''),
+          depTime: String(f.depTime || ''),
+          arrAirport: String(f.arrAirport || ''),
+          arrDate: String(f.arrDate || ''),
+          arrTime: String(f.arrTime || ''),
+          details: String(f.details || '')
+        };
+      }
+
+      function getStopTypesForTrip(trip) {
+        return isLandTrip(trip) ? LAND_STOP_TYPES : STOP_TYPES;
+      }
+
+      function getStopTypeLabel(trip, typeVal) {
+        const list = getStopTypesForTrip(trip);
+        const found = list.find(t => t.value === typeVal);
+        if (found) return found.label;
+        if (typeVal === 'activity') return 'Activity';
+        if (typeVal === 'travel') return 'Travel / Drive';
+        return isLandTrip(trip) ? 'Stay / Explore' : 'Port Day';
+      }
+
+      const LAND_PACKING_LABELS = {
+        'Documents': 'Documents & IDs',
+        'Clothing': 'Clothing & Shoes',
+        'Formal & Theme': 'Dinner & Night Out',
+        'Toiletries & Meds': 'Toiletries & Meds',
+        'Electronics': 'Chargers & Tech',
+        'Cabin Hacks': 'Road Trip & Hotel'
+      };
+
+      function getBudgetCategoryLabel(trip, cat) {
+        if (!isLandTrip(trip)) return cat;
+        return LAND_BUDGET_LABELS[cat] || cat;
+      }
+
+      function getPackingCategoryLabel(trip, cat) {
+        if (!isLandTrip(trip)) return cat;
+        return LAND_PACKING_LABELS[cat] || cat;
+      }
+
+      function renderActiveTripBanner(trip) {
+        const land = isLandTrip(trip);
+        const stMeta = getStatusMeta(getCruiseStatus(trip));
+        return `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);padding:10px 14px;margin-bottom:12px;box-shadow:var(--shadow-sm);">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+              <span class="cruise-dot" style="background:${getAccentHex(trip.colorAccent)}"></span>
+              <strong style="font-size:0.94rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(trip.name)}</strong>
+            </div>
+            <span style="display:inline-flex;gap:5px;align-items:center;flex-shrink:0;">
+              <span class="badge ${land ? 'badge-type-land' : 'badge-type-cruise'}">${getTripIconSvg(trip, 13)}${escapeHtml(getTripTypeLabel(trip))}</span>
+              <span class="badge ${getStatusBadgeClass(getCruiseStatus(trip))}">${escapeHtml(stMeta.short)}</span>
+            </span>
+          </div>
+        `;
+      }
+
+      function getResolvedStopDate(trip, stop) {
+        if (stop && stop.date) return stop.date;
+        if (trip && trip.sailDate && stop && Number(stop.dayNum) >= 1) {
+          return shiftLocalDate(trip.sailDate, Number(stop.dayNum) - 1);
+        }
+        return '';
+      }
       const ACCENT_THEMES = {
         ocean:  { name: 'Sea Glass',  light: '#0F5C7A', softLight: '#E5F1F6', dark: '#5BC0EB', softDark: 'rgba(91,192,235,0.16)',  gradLight: 'linear-gradient(140deg,#0D4B63 0%,#0F5C7A 55%,#1E8A7F 100%)', gradDark: 'linear-gradient(140deg,#0D2D42 0%,#104963 55%,#166A67 100%)' },
         sage:   { name: 'Coastal Sage', light: '#1E7A68', softLight: '#E2F4EE', dark: '#4FD1C5', softDark: 'rgba(79,209,197,0.16)',  gradLight: 'linear-gradient(140deg,#16594D 0%,#1E7A68 55%,#2B8A9E 100%)', gradDark: 'linear-gradient(140deg,#0D332D 0%,#15554A 55%,#135363 100%)' },
@@ -1446,7 +1633,16 @@
         return orig - paid;
       }
 
-      function buildDefaultMilestones(sailDate, finalPaymentDate) {
+      function buildDefaultMilestones(sailDate, finalPaymentDate, tripType) {
+        if (tripType === 'land') {
+          return [
+            { id: uid('ms'), label: 'Confirm hotel / stay reservation', dueDate: finalPaymentDate || (sailDate ? shiftLocalDate(sailDate, -30) : ''), done: false },
+            { id: uid('ms'), label: 'Book dinners or activities', dueDate: sailDate ? shiftLocalDate(sailDate, -14) : '', done: false },
+            { id: uid('ms'), label: 'Check car / gas / route plan', dueDate: sailDate ? shiftLocalDate(sailDate, -3) : '', done: false },
+            { id: uid('ms'), label: 'Pack bags & snacks', dueDate: sailDate ? shiftLocalDate(sailDate, -1) : '', done: false },
+            { id: uid('ms'), label: 'Departure / Check-in day!', dueDate: sailDate || '', done: false }
+          ];
+        }
         return [
           { id: uid('ms'), label: 'Passport check (6+ months left)', dueDate: sailDate ? shiftLocalDate(sailDate, -180) : '', done: false },
           { id: uid('ms'), label: 'Final payment due', dueDate: finalPaymentDate || (sailDate ? shiftLocalDate(sailDate, -75) : ''), done: false },
@@ -1575,6 +1771,8 @@
                 { id: 's5', dayNum: 5, date: '2028-07-05', type: 'sea', port: 'Fun Day at Sea', time: 'All Day', excursion: '', notes: 'Pack bags tonight.' },
                 { id: 's6', dayNum: 6, date: '2028-07-06', type: 'debark', port: 'Galveston, TX', time: 'Arrives 8:00 AM', excursion: '', notes: '' }
               ],
+              includeFlights: false,
+              flights: [],
               drinkCalc: defaultDrinkCalc()
             },
             {
@@ -1611,6 +1809,8 @@
                 { id: 's24', dayNum: 4, date: '2027-10-19', type: 'sea', port: 'Fun Day at Sea', time: 'All Day', excursion: '', notes: '' },
                 { id: 's25', dayNum: 5, date: '2027-10-20', type: 'debark', port: 'Galveston, TX', time: 'Arrives 8:00 AM', excursion: '', notes: '' }
               ],
+              includeFlights: false,
+              flights: [],
               drinkCalc: defaultDrinkCalc()
             }
           ],
@@ -1656,6 +1856,8 @@
               packingItems: [],
               milestones: buildDefaultMilestones('', ''),
               itinerary: [],
+              includeFlights: false,
+              flights: [],
               drinkCalc: defaultDrinkCalc()
             }
           ],
@@ -1694,10 +1896,12 @@
           ? obj.status
           : (obj.archived ? 'completed' : 'booked');
         const accent = ACCENT_THEMES[obj.colorAccent] ? obj.colorAccent : ACCENT_KEYS[(idx || 0) % ACCENT_KEYS.length];
+        const tripType = obj.tripType === 'land' ? 'land' : 'cruise';
         return {
           id: obj.id || uid('cruise'),
-          name: String(obj.name || obj.tripName || 'Untitled Cruise'),
-          line: String(obj.line || 'Carnival Cruise Line'),
+          tripType,
+          name: String(obj.name || obj.tripName || (tripType === 'land' ? 'Untitled Trip' : 'Untitled Cruise')),
+          line: String(obj.line || (tripType === 'land' ? '' : 'Carnival Cruise Line')),
           ship: String(obj.ship || ''),
           colorAccent: accent,
           status,
@@ -1732,17 +1936,19 @@
             label: String(m.label || m.title || 'Milestone'),
             dueDate: String(m.dueDate || ''),
             done: Boolean(m.done)
-          })) : buildDefaultMilestones(obj.sailDate || '', obj.finalPaymentDate || ''),
+          })) : buildDefaultMilestones(obj.sailDate || '', obj.finalPaymentDate || '', tripType),
           itinerary: Array.isArray(obj.itinerary) ? obj.itinerary.map((s, i) => ({
             id: s.id || uid('st' + i),
             dayNum: Number(s.dayNum) || (i + 1),
             date: String(s.date || ''),
-            type: (s.type === 'embark' || s.type === 'port' || s.type === 'sea' || s.type === 'debark') ? s.type : 'port',
+            type: VALID_STOP_TYPES.includes(s.type) ? s.type : 'port',
             port: String(s.port || s.title || 'Port'),
             time: String(s.time || ''),
             excursion: String(s.excursion || ''),
             notes: String(s.notes || '')
           })) : [],
+          includeFlights: Boolean(obj.includeFlights),
+          flights: Array.isArray(obj.flights) ? obj.flights.map((fl, i) => normalizeFlight(fl, i)) : [],
           drinkCalc: Object.assign(defaultDrinkCalc(), obj.drinkCalc && typeof obj.drinkCalc === 'object' ? obj.drinkCalc : {})
         };
       }
@@ -1974,8 +2180,8 @@
 
       function getPaceLine(cruise, m) {
         const status = getCruiseStatus(cruise);
-        if (status === 'canceled') return 'This trip is marked <strong>Canceled</strong>. Any shared pool funds are safe for another cruise.';
-        if (status === 'completed') return 'Welcome home! This trip is saved in your <strong>Past</strong> cruises.';
+        if (status === 'canceled') return 'This trip is marked <strong>Canceled</strong>. Any shared pool funds are safe for another trip.';
+        if (status === 'completed') return 'Welcome home! This trip is saved in your <strong>Past</strong> trips.';
         if (m.goal <= 0) return 'Add your first budget item on the <strong>Budget</strong> tab to see your monthly savings pace.';
         if (m.stillNeeded <= 0) return `You're all set! You have enough saved to cover your <strong>${formatMoneyShort(m.goal)}</strong> goal.`;
         if (m.targetDateStr && m.daysLeft > 0) {
@@ -2056,8 +2262,10 @@
         const c = getActiveCruise();
         const dot = document.getElementById('header-cruise-dot');
         const name = document.getElementById('header-cruise-name');
+        const mark = document.getElementById('brand-mark');
+        if (mark && c) mark.innerHTML = getTripIconSvg(c, 19);
         if (dot && c) dot.style.background = getAccentHex(c.colorAccent);
-        if (name && c) name.textContent = c.name || c.ship || 'My Cruise';
+        if (name && c) name.textContent = c.name || c.ship || (isLandTrip(c) ? 'My Trip' : 'My Cruise');
         applyActiveAccent();
       }
 
@@ -2088,6 +2296,7 @@
          ========================================================= */
       function renderHome() {
         const c = getActiveCruise();
+        const land = isLandTrip(c);
         const m = computeMetrics(c, includeSharedInBudget);
         const status = getCruiseStatus(c);
         const stMeta = getStatusMeta(status);
@@ -2099,31 +2308,42 @@
         } else if (status === 'completed' || (daysToSail !== null && daysToSail < 0)) {
           countdownHtml = `<div class="hero-countdown"><span>Trip completed — welcome home!</span></div>`;
         } else if (daysToSail === 0) {
-          countdownHtml = `<div class="hero-countdown"><strong>Today!</strong><span>Bon voyage!</span></div>`;
+          countdownHtml = `<div class="hero-countdown"><strong>Today!</strong><span>${land ? 'Have a great trip!' : 'Bon voyage!'}</span></div>`;
         } else if (daysToSail !== null) {
-          countdownHtml = `<div class="hero-countdown"><strong>${daysToSail}</strong><span>${daysToSail === 1 ? 'day' : 'days'} until sail away</span></div>`;
+          countdownHtml = `<div class="hero-countdown"><strong>${daysToSail}</strong><span>${daysToSail === 1 ? 'day' : 'days'} until ${land ? 'departure' : 'sail away'}</span></div>`;
         } else {
-          countdownHtml = `<div class="hero-countdown"><span>Tap <strong>Edit</strong> to set your sail date</span></div>`;
+          countdownHtml = `<div class="hero-countdown"><span>Tap <strong>Edit</strong> to set your ${land ? 'start date' : 'sail date'}</span></div>`;
         }
 
+        const activityCount = c.itinerary.filter(st => (st.excursion || '').trim().length > 0).length;
         const stopsHtml = c.itinerary.length
-          ? c.itinerary.map(s => `
+          ? c.itinerary.map((s, idx) => {
+              const resolvedDate = getResolvedStopDate(c, s);
+              const isAutoDate = !s.date && Boolean(resolvedDate);
+              const typeLabel = getStopTypeLabel(c, s.type);
+              return `
               <div class="item-row">
                 <div class="item-row-top">
-                  <div>
+                  <div style="min-width:0;">
                     <div class="item-title">Day ${s.dayNum} · ${escapeHtml(s.port)}</div>
                     <div class="item-sub">
-                      <span>${escapeHtml(s.date ? formatDisplayDate(s.date) : 'Date TBD')}</span>
+                      <span class="badge ${land ? 'badge-type-land' : 'badge-type-cruise'}">${escapeHtml(typeLabel)}</span>
+                      <span>${escapeHtml(resolvedDate ? formatDisplayDate(resolvedDate) : 'Date TBD')}${isAutoDate ? ' (auto)' : ''}</span>
                       ${s.time ? `<span>· ${escapeHtml(s.time)}</span>` : ''}
                       ${s.excursion ? `<span class="badge badge-cruise">${escapeHtml(s.excursion)}</span>` : ''}
                     </div>
                   </div>
-                  <button class="btn btn-sm btn-soft" type="button" data-edit-stop="${escapeHtml(s.id)}">Edit</button>
+                  <div class="stop-reorder">
+                    <button class="btn btn-sm btn-soft btn-icon" type="button" data-move-stop-up="${escapeHtml(s.id)}" aria-label="Move stop up" ${idx === 0 ? 'disabled style="opacity:0.4;"' : ''}>&#8593;</button>
+                    <button class="btn btn-sm btn-soft btn-icon" type="button" data-move-stop-down="${escapeHtml(s.id)}" aria-label="Move stop down" ${idx === c.itinerary.length - 1 ? 'disabled style="opacity:0.4;"' : ''}>&#8595;</button>
+                    <button class="btn btn-sm btn-soft" type="button" data-edit-stop="${escapeHtml(s.id)}">Edit</button>
+                  </div>
                 </div>
                 ${s.notes ? `<div style="font-size:0.84rem;color:var(--text-secondary);">${escapeHtml(s.notes)}</div>` : ''}
               </div>
-            `).join('')
-          : `<div class="empty-state">No ports added yet. Tap <strong>+ Add Stop</strong> below.</div>`;
+            `;
+            }).join('')
+          : `<div class="empty-state">No ${land ? 'days or stops' : 'ports'} added yet. Tap <strong>+ Add ${land ? 'Day / Stop' : 'Stop'}</strong> below.</div>`;
 
         const prefs = normalizeExtrasPrefs(state.extrasPrefs);
         const dc = c.drinkCalc || defaultDrinkCalc();
@@ -2137,16 +2357,20 @@
               <div style="min-width:0;">
                 <div class="hero-eyebrow">
                   <span class="cruise-dot" style="background:#FFFFFF;opacity:0.9;"></span>
+                  <span class="badge badge-hero">${getTripIconSvg(c, 13)}${escapeHtml(getTripTypeLabel(c))}</span>
                   <span class="badge badge-hero">${escapeHtml(stMeta.short)}</span>
                 </div>
                 <h1 class="hero-title">${escapeHtml(c.name)}</h1>
                 <p class="hero-meta">
-                  ${escapeHtml([c.ship || c.line, c.sailDate ? formatDisplayDate(c.sailDate) : 'Date TBD'].filter(Boolean).join(' · '))}
+                  ${escapeHtml([
+                    c.ship || c.line || (land ? c.departurePort : ''),
+                    c.sailDate ? (c.returnDate ? `${formatDisplayDate(c.sailDate)} – ${formatDisplayDate(c.returnDate)}` : formatDisplayDate(c.sailDate)) : 'Date TBD'
+                  ].filter(Boolean).join(' · '))}
                 </p>
               </div>
               <div class="hero-actions">
                 <button class="hero-btn" type="button" id="home-btn-edit">Edit</button>
-                <button class="hero-btn hero-btn-icon" type="button" id="home-btn-more" aria-label="More cruise actions">&bull;&bull;&bull;</button>
+                <button class="hero-btn hero-btn-icon" type="button" id="home-btn-more" aria-label="More trip actions">&bull;&bull;&bull;</button>
               </div>
             </div>
             ${countdownHtml}
@@ -2155,7 +2379,7 @@
           <div class="card">
             <div class="section-head" style="margin-bottom:10px;">
               <div>
-                <h2 class="section-title">Cruise Savings Progress</h2>
+                <h2 class="section-title">${land ? 'Trip Savings Progress' : 'Cruise Savings Progress'}</h2>
                 <p class="section-sub">${m.pct}% covered${includeSharedInBudget && (m.gcShared + m.cashShared) > 0 ? ' (includes shared pool)' : ''}</p>
               </div>
               <button class="btn btn-sm btn-soft" type="button" id="home-go-budget">Open Budget</button>
@@ -2184,44 +2408,102 @@
             </div>
           </div>
 
+          ${c.includeFlights ? `
+          <div class="card" id="card-flights">
+            <div class="section-head" style="margin-bottom:10px;">
+              <div>
+                <h2 class="section-title" style="display:flex;align-items:center;gap:7px;">${getPlaneIconSvg(18)}<span>Flights</span></h2>
+                <p class="section-sub">${c.flights.length} ${c.flights.length === 1 ? 'leg' : 'legs'} saved</p>
+              </div>
+              <button class="btn btn-sm btn-soft" type="button" id="btn-hide-flights">Hide Flights</button>
+            </div>
+            <div class="item-list" style="margin-bottom:12px;">
+              ${c.flights.length ? c.flights.map(fl => {
+                const route = [fl.depAirport, fl.arrAirport].filter(Boolean).join(' → ');
+                const depLine = [fl.depDate ? formatDisplayDate(fl.depDate) : '', fl.depTime].filter(Boolean).join(' · ');
+                const arrLine = [fl.arrDate ? formatDisplayDate(fl.arrDate) : '', fl.arrTime].filter(Boolean).join(' · ');
+                return `
+                  <div class="item-row">
+                    <div class="item-row-top">
+                      <div style="min-width:0;">
+                        <div class="item-title">${escapeHtml(fl.label || 'Flight')}${route ? ` · ${escapeHtml(route)}` : ''}</div>
+                        <div class="item-sub">
+                          ${fl.airline ? `<span>${escapeHtml(fl.airline)}</span>` : ''}
+                          ${fl.confirmation ? `<span class="badge badge-pool">Conf: ${escapeHtml(fl.confirmation)}</span>` : ''}
+                        </div>
+                      </div>
+                      <button class="btn btn-sm btn-soft" type="button" data-edit-flight="${escapeHtml(fl.id)}">Edit</button>
+                    </div>
+                    ${(depLine || arrLine) ? `
+                      <div style="font-size:0.84rem;color:var(--text-secondary);">
+                        ${depLine ? `<div><strong>Dep:</strong> ${escapeHtml(fl.depAirport ? fl.depAirport + ' ' : '')}${escapeHtml(depLine)}</div>` : ''}
+                        ${arrLine ? `<div><strong>Arr:</strong> ${escapeHtml(fl.arrAirport ? fl.arrAirport + ' ' : '')}${escapeHtml(arrLine)}</div>` : ''}
+                      </div>
+                    ` : ''}
+                    ${fl.details ? `<div style="font-size:0.82rem;color:var(--text-muted);">${escapeHtml(fl.details)}</div>` : ''}
+                    ${fl.confirmation ? `
+                      <div class="item-actions">
+                        <span></span>
+                        <button class="btn btn-sm btn-soft" type="button" data-copy-flight-conf="${escapeHtml(fl.id)}">Copy Conf #</button>
+                      </div>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('') : `<div class="empty-state">No flight legs added yet. Tap <strong>+ Outbound</strong> or <strong>+ Return</strong> below.</div>`}
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-sm btn-primary" type="button" id="btn-add-flight-out">+ Outbound</button>
+              <button class="btn btn-sm btn-soft" type="button" id="btn-add-flight-ret">+ Return</button>
+              <button class="btn btn-sm btn-soft" type="button" id="btn-add-flight-leg">+ Add Leg</button>
+            </div>
+          </div>
+          ` : ''}
+
           <div class="disclosure ${openPanels.ports ? 'open' : ''}" id="disc-ports">
             <button class="disclosure-trigger" type="button" data-toggle-panel="ports">
               <div>
-                <div class="disclosure-title">Ports &amp; Trip Notes</div>
-                <div class="disclosure-sub">${c.itinerary.length} ${c.itinerary.length === 1 ? 'stop' : 'stops'}${c.reservation ? ' · Conf #' + escapeHtml(c.reservation) : ''}</div>
+                <div class="disclosure-title">${land ? 'Days, Stops &amp; Trip Notes' : 'Ports &amp; Trip Notes'}</div>
+                <div class="disclosure-sub">${c.itinerary.length} ${land ? (c.itinerary.length === 1 ? 'day/stop' : 'days/stops') : (c.itinerary.length === 1 ? 'stop' : 'stops')}${c.reservation ? ' · Conf #' + escapeHtml(c.reservation) : ''}</div>
               </div>
               <svg class="disclosure-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"></polyline></svg>
             </button>
             <div class="disclosure-body">
               <div class="info-grid">
                 <div class="info-cell">
-                  <div class="info-cell-label">Confirmation #</div>
-                  <div class="info-cell-val">${escapeHtml(c.reservation || 'Not added')}</div>
+                  <div class="info-cell-label">${land ? 'Hotel / Stay' : 'Ship / Line'}</div>
+                  <div class="info-cell-val">${escapeHtml(c.ship || c.line || 'Not added')}</div>
                 </div>
                 <div class="info-cell">
-                  <div class="info-cell-label">Cabin</div>
-                  <div class="info-cell-val">${escapeHtml(c.cabin || 'TBD')}</div>
+                  <div class="info-cell-label">${land ? 'Room / Conf #' : 'Cabin'}</div>
+                  <div class="info-cell-val">${escapeHtml(land ? ([c.cabin, c.reservation].filter(Boolean).join(' · ') || 'TBD') : (c.cabin || 'TBD'))}</div>
                 </div>
                 <div class="info-cell">
-                  <div class="info-cell-label">Departure Port</div>
+                  <div class="info-cell-label">${land ? 'Destination' : 'Departure Port'}</div>
                   <div class="info-cell-val">${escapeHtml(c.departurePort || 'TBD')}</div>
                 </div>
                 <div class="info-cell">
-                  <div class="info-cell-label">Dining</div>
-                  <div class="info-cell-val">${escapeHtml(c.diningTime || 'Not set')}</div>
+                  <div class="info-cell-label">${land ? 'Check-In / Check-Out' : 'Confirmation #'}</div>
+                  <div class="info-cell-val">${escapeHtml(land ? (c.diningTime || 'Not set') : (c.reservation || 'Not added'))}</div>
                 </div>
               </div>
-              ${c.parkingNote ? `<p style="margin:0 0 10px;font-size:0.88rem;color:var(--text-secondary);"><strong>Parking:</strong> ${escapeHtml(c.parkingNote)}</p>` : ''}
+              ${c.parkingNote ? `<p style="margin:0 0 10px;font-size:0.88rem;color:var(--text-secondary);"><strong>${land ? 'Drive / Travel Note:' : 'Parking:'}</strong> ${escapeHtml(c.parkingNote)}</p>` : ''}
               ${c.notes ? `<p style="margin:0 0 14px;font-size:0.88rem;color:var(--text-secondary);background:var(--surface-alt);padding:10px 12px;border-radius:10px;">${escapeHtml(c.notes)}</p>` : ''}
               <div class="section-head">
-                <div style="font-weight:700;font-size:0.94rem;">Itinerary Stops</div>
-                <button class="btn btn-sm btn-primary" type="button" id="btn-add-stop">+ Add Stop</button>
+                <div style="font-weight:700;font-size:0.94rem;">${land ? 'Daily Itinerary' : 'Itinerary Stops'}</div>
+                <button class="btn btn-sm btn-primary" type="button" id="btn-add-stop">+ Add ${land ? 'Day / Stop' : 'Stop'}</button>
               </div>
+              ${c.itinerary.length ? `
+                <div class="itinerary-rollup">
+                  <span><strong>${c.itinerary.length}</strong> ${land ? 'days/stops' : 'stops'}</span>
+                  <span>· <strong>${activityCount}</strong> ${land ? 'activities/reservations' : 'excursions'}</span>
+                  ${c.sailDate && c.returnDate ? `<span>· <strong>${Math.max(1, daysBetweenLocal(c.sailDate, c.returnDate))}</strong> nights</span>` : ''}
+                </div>
+              ` : ''}
               <div class="item-list">${stopsHtml}</div>
             </div>
           </div>
 
-          <div class="disclosure ${openPanels.extras ? 'open' : ''}" id="disc-extras">
+          ${!land ? `<div class="disclosure ${openPanels.extras ? 'open' : ''}" id="disc-extras">
             <button class="disclosure-trigger" type="button" data-toggle-panel="extras">
               <div>
                 <div class="disclosure-title">Optional Extras</div>
@@ -2252,6 +2534,13 @@
                       <div style="font-size:0.78rem;color:var(--text-muted);">Quick Q&amp;A about your goal, gift cards, and packing list.</div>
                     </div>
                     <input id="opt-extra-helper" type="checkbox" ${prefs.helper ? 'checked' : ''}>
+                  </label>
+                  <label class="extras-toggle-row" for="opt-extra-flights">
+                    <div>
+                      <div style="font-weight:700;font-size:0.9rem;display:flex;align-items:center;gap:6px;">${getPlaneIconSvg(14)}<span>Flight Info (This Trip)</span></div>
+                      <div style="font-size:0.78rem;color:var(--text-muted);">Show or hide the Flights card without losing saved legs.</div>
+                    </div>
+                    <input id="opt-extra-flights" type="checkbox" ${c.includeFlights ? 'checked' : ''}>
                   </label>
                 </div>
               ` : ''}
@@ -2301,7 +2590,7 @@
                 </div>
               ` : ''}
             </div>
-          </div>
+          </div>` : ''}
         `;
 
         document.getElementById('home-btn-edit').addEventListener('click', () => openCruiseModal(c.id));
@@ -2320,6 +2609,24 @@
 
         el.querySelectorAll('[data-edit-stop]').forEach(btn => {
           btn.addEventListener('click', () => openStopModal(btn.dataset.editStop));
+        });
+
+        const moveStop = (stopId, delta) => {
+          const idx = c.itinerary.findIndex(st => st.id === stopId);
+          const targetIdx = idx + delta;
+          if (idx < 0 || targetIdx < 0 || targetIdx >= c.itinerary.length) return;
+          const tmp = c.itinerary[idx];
+          c.itinerary[idx] = c.itinerary[targetIdx];
+          c.itinerary[targetIdx] = tmp;
+          c.itinerary.forEach((st, i) => { st.dayNum = i + 1; });
+          saveState();
+          renderHome();
+        };
+        el.querySelectorAll('[data-move-stop-up]').forEach(btn => {
+          btn.addEventListener('click', () => moveStop(btn.dataset.moveStopUp, -1));
+        });
+        el.querySelectorAll('[data-move-stop-down]').forEach(btn => {
+          btn.addEventListener('click', () => moveStop(btn.dataset.moveStopDown, 1));
         });
 
         /* Customize Optional Extras picker */
@@ -2344,6 +2651,35 @@
           state.extrasPrefs = Object.assign(defaultExtrasPrefs(), state.extrasPrefs, { helper: Boolean(e.target.checked) });
           saveState();
           renderHome();
+        });
+        const optFlights = document.getElementById('opt-extra-flights');
+        if (optFlights) optFlights.addEventListener('change', e => {
+          c.includeFlights = Boolean(e.target.checked);
+          saveState();
+          renderHome();
+          showToast(c.includeFlights ? 'Flight Info shown' : 'Flight Info hidden');
+        });
+        const hideFlBtn = document.getElementById('btn-hide-flights');
+        if (hideFlBtn) hideFlBtn.addEventListener('click', () => {
+          c.includeFlights = false;
+          saveState();
+          renderHome();
+          showToast('Flights hidden (saved legs kept)');
+        });
+        const addFlOut = document.getElementById('btn-add-flight-out');
+        if (addFlOut) addFlOut.addEventListener('click', () => openFlightModal(null, 'Outbound'));
+        const addFlRet = document.getElementById('btn-add-flight-ret');
+        if (addFlRet) addFlRet.addEventListener('click', () => openFlightModal(null, 'Return'));
+        const addFlLeg = document.getElementById('btn-add-flight-leg');
+        if (addFlLeg) addFlLeg.addEventListener('click', () => openFlightModal(null, 'Connection'));
+        el.querySelectorAll('[data-edit-flight]').forEach(btn => {
+          btn.addEventListener('click', () => openFlightModal(btn.dataset.editFlight));
+        });
+        el.querySelectorAll('[data-copy-flight-conf]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const fl = (c.flights || []).find(x => x.id === btn.dataset.copyFlightConf);
+            if (fl && fl.confirmation) copyTextSafe(fl.confirmation, 'Confirmation copied!');
+          });
         });
 
         /* Drink calc live update (only bound when visible) */
@@ -2430,9 +2766,10 @@
 
         const el = document.getElementById('view-budget');
         el.innerHTML = `
+          ${renderActiveTripBanner(c)}
           <div class="card card-tight">
             <div class="seg-toggle" role="tablist" aria-label="Funding scope">
-              <button class="seg-btn ${includeSharedInBudget ? '' : 'active'}" type="button" id="seg-cruise-only">This Cruise Only</button>
+              <button class="seg-btn ${includeSharedInBudget ? '' : 'active'}" type="button" id="seg-cruise-only">${isLandTrip(c) ? 'This Trip Only' : 'This Cruise Only'}</button>
               <button class="seg-btn ${includeSharedInBudget ? 'active' : ''}" type="button" id="seg-include-shared">Include Shared Pool</button>
             </div>
             <div class="summary-3">
@@ -2471,7 +2808,7 @@
                       <div style="min-width:0;">
                         <div class="item-title">${escapeHtml(b.title)}</div>
                         <div class="item-sub">
-                          <span>${escapeHtml(b.category)}</span>
+                          <span>${escapeHtml(getBudgetCategoryLabel(c, b.category))}</span>
                           ${b.dueDate ? `<span>· Due ${escapeHtml(formatDisplayDate(b.dueDate))}</span>` : ''}
                         </div>
                       </div>
@@ -2489,7 +2826,7 @@
                     </div>
                   </div>
                 `;
-              }).join('') : `<div class="empty-state">No budget items yet. Add Cruise Fare, Gratuities, Excursions, or Spending Money!</div>`}
+              }).join('') : `<div class="empty-state">${isLandTrip(c) ? 'No budget items yet. Add Lodging / Stay, Tips / Resort Fees, Activities, or Spending Money!' : 'No budget items yet. Add Cruise Fare, Gratuities, Excursions, or Spending Money!'}</div>`}
             </div>
           </div>
 
@@ -2497,7 +2834,7 @@
             <div class="section-head">
               <div>
                 <h2 class="section-title">Gift Cards &amp; Cash</h2>
-                <p class="section-sub">Card numbers &amp; PINs stay masked until you tap <strong>Show #</strong>.</p>
+                <p class="section-sub">${isLandTrip(c) ? 'Hotel, dining, gas &amp; travel cards — masked until you tap <strong>Show #</strong>.' : 'Card numbers &amp; PINs stay masked until you tap <strong>Show #</strong>.'}</p>
               </div>
               <div class="btn-row">
                 <button class="btn btn-sm btn-primary" type="button" id="btn-add-gc">+ Gift Card</button>
@@ -2524,7 +2861,7 @@
                       <div style="min-width:0;">
                         <div class="item-title">${escapeHtml(g.nickname || g.brand)}${maskedNum ? ` <span style="font-weight:600;color:var(--text-muted);font-variant-numeric:tabular-nums;">${escapeHtml(maskedNum)}</span>` : ''}</div>
                         <div class="item-sub">
-                          <span class="badge ${isShared ? 'badge-pool' : 'badge-cruise'}">${isShared ? 'Shared Pool' : 'This Cruise'}</span>
+                          <span class="badge ${isShared ? 'badge-pool' : 'badge-cruise'}">${isShared ? 'Shared Pool' : (isLandTrip(c) ? 'This Trip' : 'This Cruise')}</span>
                           ${sav > 0 ? `<span class="badge badge-savings">Saved ${formatMoneyShort(sav)}</span>` : ''}
                           ${hasPin && !isRevealed ? `<span>PIN: ••••</span>` : ''}
                           <span>${escapeHtml(g.status)}</span>
@@ -2547,7 +2884,7 @@
                     <div class="item-actions">
                       <div style="display:flex;gap:6px;flex-wrap:wrap;">
                         ${canReveal ? `<button class="btn btn-sm btn-soft" type="button" data-reveal-gc="${escapeHtml(g.id)}" aria-pressed="${isRevealed ? 'true' : 'false'}">${eyeSvg}<span>${isRevealed ? 'Hide #' : 'Show #'}</span></button>` : ''}
-                        <button class="btn btn-sm btn-soft" type="button" data-toggle-gc-scope="${escapeHtml(g.id)}">Move to ${isShared ? 'This Cruise' : 'Shared Pool'}</button>
+                        <button class="btn btn-sm btn-soft" type="button" data-toggle-gc-scope="${escapeHtml(g.id)}">Move to ${isShared ? (isLandTrip(c) ? 'This Trip' : 'This Cruise') : 'Shared Pool'}</button>
                       </div>
                       <button class="btn btn-sm btn-soft" type="button" data-edit-gc="${escapeHtml(g.id)}">Edit</button>
                     </div>
@@ -2563,14 +2900,14 @@
                       <div style="min-width:0;">
                         <div class="item-title">Cash · ${escapeHtml(ce.label)}</div>
                         <div class="item-sub">
-                          <span class="badge ${isShared ? 'badge-pool' : 'badge-cruise'}">${isShared ? 'Shared Pool' : 'This Cruise'}</span>
+                          <span class="badge ${isShared ? 'badge-pool' : 'badge-cruise'}">${isShared ? 'Shared Pool' : (isLandTrip(c) ? 'This Trip' : 'This Cruise')}</span>
                           ${ce.date ? `<span>${escapeHtml(formatDisplayDate(ce.date))}</span>` : ''}
                         </div>
                       </div>
                       <div class="item-amount"><strong>${formatMoney(ce.amount)}</strong><span>Cash set aside</span></div>
                     </div>
                     <div class="item-actions">
-                      <button class="btn btn-sm btn-soft" type="button" data-toggle-cash-scope="${escapeHtml(ce.id)}">Move to ${isShared ? 'This Cruise' : 'Shared Pool'}</button>
+                      <button class="btn btn-sm btn-soft" type="button" data-toggle-cash-scope="${escapeHtml(ce.id)}">Move to ${isShared ? (isLandTrip(c) ? 'This Trip' : 'This Cruise') : 'Shared Pool'}</button>
                       <button class="btn btn-sm btn-soft" type="button" data-edit-cash="${escapeHtml(ce.id)}">Edit</button>
                     </div>
                   </div>
@@ -2698,10 +3035,11 @@
 
         const el = document.getElementById('view-checklist');
         el.innerHTML = `
+          ${renderActiveTripBanner(c)}
           <div class="card">
             <div class="section-head">
               <div>
-                <h2 class="section-title">Pre-Cruise Milestones</h2>
+                <h2 class="section-title">${isLandTrip(c) ? 'Pre-Trip Milestones' : 'Pre-Cruise Milestones'}</h2>
                 <p class="section-sub">${m.msDone} of ${m.msTotal} completed</p>
               </div>
               <button class="btn btn-sm btn-primary" type="button" id="btn-add-ms">+ Add</button>
@@ -2750,7 +3088,7 @@
 
             ${Object.keys(byCat).length ? Object.keys(byCat).map(cat => `
               <div style="margin-bottom:14px;">
-                <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-muted);margin-bottom:6px;">${escapeHtml(cat)}</div>
+                <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-muted);margin-bottom:6px;">${escapeHtml(getPackingCategoryLabel(c, cat))}</div>
                 <div class="item-list">
                   ${byCat[cat].map(p => `
                     <div class="check-row ${p.packed ? 'is-done' : ''}">
@@ -2766,7 +3104,7 @@
                   `).join('')}
                 </div>
               </div>
-            `).join('') : `<div class="empty-state">No packing items here yet. Tap <strong>Starter List</strong> for an instant cruise checklist!</div>`}
+            `).join('') : `<div class="empty-state">${isLandTrip(c) ? 'No packing items here yet. Tap <strong>Starter List</strong> for an instant road-trip checklist!' : 'No packing items here yet. Tap <strong>Starter List</strong> for an instant cruise checklist!'}</div>`}
           </div>
         `;
 
@@ -2791,7 +3129,8 @@
         document.getElementById('btn-starter-pack').addEventListener('click', () => {
           let added = 0;
           const existing = new Set(c.packingItems.map(p => p.text.toLowerCase()));
-          STARTER_PACKING.forEach(item => {
+          const starterList = isLandTrip(c) ? LAND_STARTER_PACKING : STARTER_PACKING;
+          starterList.forEach(item => {
             if (!existing.has(item.text.toLowerCase())) {
               c.packingItems.push({ id: uid('p'), text: item.text, category: item.category, packed: false, quick: item.quick });
               added++;
@@ -2841,9 +3180,9 @@
           <div class="section-head" style="margin-bottom:10px;">
             <div>
               <h2 class="section-title">All Trips</h2>
-              <p class="section-sub">${state.cruises.length} ${state.cruises.length === 1 ? 'cruise' : 'cruises'} saved on this device</p>
+              <p class="section-sub">${state.cruises.length} ${state.cruises.length === 1 ? 'trip' : 'trips'} saved on this device</p>
             </div>
-            <button class="btn btn-sm btn-primary" type="button" id="btn-new-cruise">+ New Cruise</button>
+            <button class="btn btn-sm btn-primary" type="button" id="btn-new-cruise">+ New Trip</button>
           </div>
 
           <div class="chip-row" style="margin-bottom:12px;">
@@ -2865,7 +3204,13 @@
                     </h3>
                     <div class="trip-card-meta">${escapeHtml([c.ship || c.line, c.sailDate ? formatDisplayDate(c.sailDate) : 'Date TBD'].filter(Boolean).join(' · '))}</div>
                   </div>
-                  <span class="badge ${getStatusBadgeClass(st)}">${escapeHtml(getStatusMeta(st).short)}</span>
+                  <span style="display:inline-flex;gap:5px;align-items:center;flex-shrink:0;">
+                    <span class="badge ${isLandTrip(c) ? 'badge-type-land' : 'badge-type-cruise'}">${getTripIconSvg(c, 13)}${escapeHtml(getTripTypeLabel(c))}</span>
+                    <div style="display:inline-flex;gap:5px;align-items:center;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end;">
+                    <span class="badge ${isLandTrip(c) ? 'badge-type-land' : 'badge-type-cruise'}">${getTripIconSvg(c, 13)}${escapeHtml(getTripTypeLabel(c))}</span>
+                    <span class="badge ${getStatusBadgeClass(st)}">${escapeHtml(getStatusMeta(st).short)}</span>
+                  </div>
+                  </span>
                 </div>
                 <div class="progress-track progress-track-sm" style="margin-bottom:10px;">
                   <div class="progress-fill ${m.pct >= 100 ? 'success' : ''}" style="width:${m.pct}%"></div>
@@ -2879,7 +3224,7 @@
                 </div>
               </div>
             `;
-          }).join('') : `<div class="empty-state" style="margin-bottom:14px;">No cruises match this filter.</div>`}
+          }).join('') : `<div class="empty-state" style="margin-bottom:14px;">No trips match this filter.</div>`}
 
           <div class="card" style="margin-top:16px;">
             <div class="section-head" style="margin-bottom:12px;">
@@ -2907,7 +3252,7 @@
 
             <button class="action-tile" type="button" id="btn-share-single">
               <div>
-                <div class="action-tile-title">Share This Cruise</div>
+                <div class="action-tile-title">Share This Trip</div>
                 <div class="action-tile-sub">AirDrop, iMessage, or save a JSON file for the active trip.</div>
               </div>
               <span class="badge badge-cruise">Share</span>
@@ -2960,11 +3305,11 @@
         document.getElementById('btn-share-single').addEventListener('click', () => {
           const c = getActiveCruise();
           const payload = prepareExportPayload(buildSingleCruisePayload(c.id), includeFullCardsInExport);
-          shareJson(payload, `cruise-${slugify(c.name)}.json`, c.name);
+          shareJson(payload, `trip-${slugify(c.name)}.json`, c.name);
         });
         document.getElementById('btn-share-all').addEventListener('click', () => {
           const payload = prepareExportPayload(state, includeFullCardsInExport);
-          shareJson(payload, `cruise-organizer-backup-${getLocalISODate()}.json`, 'All Cruise Trips Backup');
+          shareJson(payload, `trip-organizer-backup-${getLocalISODate()}.json`, 'Trip Organizer Backup');
         });
         document.getElementById('btn-import-json').addEventListener('click', () => {
           document.getElementById('import-file-input').click();
@@ -2975,7 +3320,7 @@
         document.getElementById('btn-reset-demo').addEventListener('click', () => {
           openConfirmModal(
             'Reset Demo Data?',
-            'This restores the sample trips inside the Simplified Demo only. Your live v2.2 data is completely untouched.',
+            'This restores the sample trips inside Trip Organizer only. Your live v2.2 data is completely untouched.',
             'Reset Demo',
             () => {
               state = createDefaultState();
@@ -3042,17 +3387,17 @@
       function exportCsv() {
         const c = getActiveCruise();
         const rows = [['Type', 'Title', 'Category', 'Target', 'Paid/Balance', 'Date', 'Notes']];
-        c.budgetItems.forEach(b => rows.push(['Budget', b.title, b.category, b.target.toFixed(2), b.paid.toFixed(2), b.dueDate, b.notes]));
+        c.budgetItems.forEach(b => rows.push(['Budget', b.title, getBudgetCategoryLabel(c, b.category), b.target.toFixed(2), b.paid.toFixed(2), b.dueDate, b.notes]));
         state.giftCards.filter(g => g.cruiseId === c.id || g.cruiseId === 'shared').forEach(g => {
           const numText = (includeFullCardsInExport && g.cardNumber) ? formatCardNumberDisplay(g.cardNumber) : `•••• ${g.last4}`;
           const pinNote = (includeFullCardsInExport && g.accessCode) ? ` [PIN: ${g.accessCode}]` : '';
-          rows.push(['Gift Card', `${g.nickname || g.brand} (${numText})${pinNote}`, g.cruiseId === 'shared' ? 'Shared Pool' : 'This Cruise', g.originalValue.toFixed(2), g.balance.toFixed(2), '', g.notes]);
+          rows.push(['Gift Card', `${g.nickname || g.brand} (${numText})${pinNote}`, g.cruiseId === 'shared' ? 'Shared Pool' : (isLandTrip(c) ? 'This Trip' : 'This Cruise'), g.originalValue.toFixed(2), g.balance.toFixed(2), '', g.notes]);
         });
         state.cashEntries.filter(ce => ce.cruiseId === c.id || ce.cruiseId === 'shared').forEach(ce => {
-          rows.push(['Cash', ce.label, ce.cruiseId === 'shared' ? 'Shared Pool' : 'This Cruise', '', ce.amount.toFixed(2), ce.date, ce.notes]);
+          rows.push(['Cash', ce.label, ce.cruiseId === 'shared' ? 'Shared Pool' : (isLandTrip(c) ? 'This Trip' : 'This Cruise'), '', ce.amount.toFixed(2), ce.date, ce.notes]);
         });
         const csv = rows.map(r => r.map(v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`).join(',')).join('\n');
-        downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `cruise-budget-${slugify(c.name)}.csv`);
+        downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `trip-budget-${slugify(c.name)}.csv`);
       }
 
       function openSmartImportModal(parsedData, filename) {
@@ -3064,14 +3409,16 @@
             <button class="icon-circle-btn" type="button" id="m-close-x">&times;</button>
           </div>
           <p style="margin:0 0 12px;color:var(--text-secondary);font-size:0.93rem;">
-            Found <strong>${count} ${count === 1 ? 'cruise' : 'cruises'}</strong> in <strong>${escapeHtml(filename)}</strong>${isLegacy ? ' (legacy single-cruise format detected — gift card numbers/PINs or last 4 digits are preserved cleanly)' : ''}.
+            Found <strong>${count} ${count === 1 ? 'trip' : 'trips'}</strong> in <strong>${escapeHtml(filename)}</strong>${isLegacy ? ' (legacy single-cruise format detected — gift card numbers/PINs or last 4 digits are preserved cleanly)' : ''}.
           </p>
           <div class="btn-row" style="flex-direction:column;">
             <button class="btn btn-primary btn-block" type="button" id="imp-merge">Merge into Existing Trips</button>
             <button class="btn btn-soft btn-block" type="button" id="imp-replace">Replace All Demo Trips</button>
+            <button class="btn btn-soft btn-block" type="button" id="imp-pick-another">Choose .json File</button>
           </div>
         `);
         document.getElementById('m-close-x').addEventListener('click', closeModal);
+        document.getElementById('imp-pick-another').addEventListener('click', () => { closeModal(); document.getElementById('import-file-input').click(); });
         document.getElementById('imp-merge').addEventListener('click', () => {
           state = mergeImportedState(state, parsedData);
           saveState();
@@ -3094,7 +3441,7 @@
       function openSwitcherSheet() {
         openModal(`
           <div class="modal-header">
-            <h3 class="modal-title" id="modal-title">Switch Cruise</h3>
+            <h3 class="modal-title" id="modal-title">Switch Trip</h3>
             <button class="icon-circle-btn" type="button" id="m-close-x">&times;</button>
           </div>
           <div>
@@ -3110,13 +3457,16 @@
                       <span style="font-size:0.8rem;color:var(--text-muted);">${escapeHtml(c.sailDate ? formatDisplayDate(c.sailDate) : 'Date TBD')}</span>
                     </span>
                   </span>
-                  <span class="badge ${getStatusBadgeClass(st)}">${escapeHtml(getStatusMeta(st).short)}</span>
+                  <span style="display:inline-flex;gap:5px;align-items:center;flex-shrink:0;">
+                    <span class="badge ${isLandTrip(c) ? 'badge-type-land' : 'badge-type-cruise'}">${getTripIconSvg(c, 13)}${escapeHtml(getTripTypeLabel(c))}</span>
+                    <span class="badge ${getStatusBadgeClass(st)}">${escapeHtml(getStatusMeta(st).short)}</span>
+                  </span>
                 </button>
               `;
             }).join('')}
           </div>
           <div class="modal-footer">
-            <button class="btn btn-primary btn-block" type="button" id="sw-new-cruise">+ Add New Cruise</button>
+            <button class="btn btn-primary btn-block" type="button" id="sw-new-cruise">+ Add New Trip</button>
           </div>
         `);
         document.getElementById('m-close-x').addEventListener('click', closeModal);
@@ -3139,13 +3489,13 @@
             <button class="icon-circle-btn" type="button" id="m-close-x">&times;</button>
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;">
-            <button class="btn btn-soft btn-block" type="button" id="more-edit">Edit Cruise Details</button>
-            <button class="btn btn-soft btn-block" type="button" id="more-dup">Duplicate Cruise</button>
+            <button class="btn btn-soft btn-block" type="button" id="more-edit">Edit Trip Details</button>
+            <button class="btn btn-soft btn-block" type="button" id="more-dup">Duplicate Trip</button>
             ${st !== 'canceled'
               ? `<button class="btn btn-soft btn-block" type="button" id="more-cancel">Mark as Canceled</button>`
               : `<button class="btn btn-soft btn-block" type="button" id="more-restore">Restore to Booked</button>`}
             <button class="btn btn-soft btn-block" type="button" id="more-past">Mark as ${st === 'completed' ? 'Booked' : 'Past'}</button>
-            <button class="btn btn-danger-soft btn-block" type="button" id="more-del">Delete Cruise</button>
+            <button class="btn btn-danger-soft btn-block" type="button" id="more-del">Delete Trip</button>
           </div>
         `);
         document.getElementById('m-close-x').addEventListener('click', closeModal);
@@ -3160,12 +3510,13 @@
           copy.packingItems = copy.packingItems.map(p => Object.assign({}, p, { id: uid('p') }));
           copy.milestones = copy.milestones.map(ms => Object.assign({}, ms, { id: uid('ms') }));
           copy.itinerary = copy.itinerary.map(s => Object.assign({}, s, { id: uid('st') }));
+          copy.flights = Array.isArray(copy.flights) ? copy.flights.map(fl => Object.assign({}, fl, { id: uid('fl') })) : [];
           state.cruises.push(copy);
           state.activeCruiseId = copy.id;
           saveState();
           closeModal();
           renderCurrentView();
-          showToast('Cruise duplicated');
+          showToast('Trip duplicated');
         });
         const cancelBtn = document.getElementById('more-cancel');
         if (cancelBtn) cancelBtn.addEventListener('click', () => {
@@ -3196,11 +3547,11 @@
         document.getElementById('more-del').addEventListener('click', () => {
           if (state.cruises.length <= 1) {
             closeModal();
-            showToast('Keep at least one cruise');
+            showToast('Keep at least one trip');
             return;
           }
           openConfirmModal(
-            'Delete Cruise?',
+            'Delete Trip?',
             `Delete "${c.name}"? Any gift cards or cash in the Shared Pool will stay safe.`,
             'Delete',
             () => {
@@ -3211,7 +3562,7 @@
               if (state.activeCruiseId === c.id) state.activeCruiseId = state.cruises[0].id;
               saveState();
               renderCurrentView();
-              showToast('Cruise deleted');
+              showToast('Trip deleted');
             },
             true
           );
@@ -3222,48 +3573,88 @@
         const isEdit = Boolean(cruiseId);
         const existing = isEdit ? state.cruises.find(x => x.id === cruiseId) : null;
         const data = existing || {
+          tripType: 'cruise',
           name: '', line: 'Carnival Cruise Line', ship: '', colorAccent: 'ocean',
-          status: 'booked', sailDate: '', finalPaymentDate: '', departurePort: '',
+          status: 'booked', sailDate: '', returnDate: '', finalPaymentDate: '', departurePort: '',
           reservation: '', cabin: '', diningTime: '', parkingNote: '', notes: ''
         };
         let pickedAccent = data.colorAccent || 'ocean';
+        let pickedType = getTripType(data);
 
         openModal(`
           <div class="modal-header">
-            <h3 class="modal-title" id="modal-title">${isEdit ? 'Edit Cruise' : 'New Cruise'}</h3>
+            <h3 class="modal-title" id="modal-title">${isEdit ? 'Edit Trip' : 'New Trip'}</h3>
             <button class="icon-circle-btn" type="button" id="m-close-x">&times;</button>
           </div>
-          <div class="field"><label for="cm-name">Trip Name</label><input id="cm-name" type="text" placeholder="e.g. Summer Family Cruise" value="${escapeHtml(data.name)}"></div>
+          <div class="field">
+            <label>Trip Type</label>
+            <div class="trip-type-grid">
+              <button type="button" class="trip-type-opt ${pickedType === 'cruise' ? 'selected' : ''}" data-trip-type="cruise">${getTripIconSvg('cruise', 16)}Cruise</button>
+              <button type="button" class="trip-type-opt ${pickedType === 'land' ? 'selected' : ''}" data-trip-type="land">${getTripIconSvg('land', 16)}Land / Road Trip</button>
+            </div>
+          </div>
+          <div class="field"><label for="cm-name">Trip Name</label><input id="cm-name" type="text" placeholder="e.g. Summer Family Cruise or Anniversary Getaway" value="${escapeHtml(data.name)}"></div>
           <div class="form-grid">
-            <div class="field"><label for="cm-ship">Ship</label><input id="cm-ship" type="text" placeholder="Carnival Breeze" value="${escapeHtml(data.ship)}"></div>
+            <div class="field"><label for="cm-ship" id="lbl-cm-ship">${pickedType === 'land' ? 'Hotel / Stay' : 'Ship'}</label><input id="cm-ship" type="text" placeholder="${pickedType === 'land' ? 'Hotel name' : 'Carnival Breeze'}" value="${escapeHtml(data.ship)}"></div>
             <div class="field"><label for="cm-status">Status</label>
               <select id="cm-status">${CRUISE_STATUSES.map(st => `<option value="${st.value}" ${data.status === st.value ? 'selected' : ''}>${st.short}</option>`).join('')}</select>
             </div>
           </div>
           <div class="form-grid">
-            <div class="field"><label for="cm-sail">Sail Date</label><input id="cm-sail" type="date" value="${escapeHtml(data.sailDate)}"></div>
+            <div class="field"><label for="cm-sail" id="lbl-cm-sail">${pickedType === 'land' ? 'Start Date' : 'Sail Date'}</label><input id="cm-sail" type="date" value="${escapeHtml(data.sailDate)}"></div>
+            <div class="field"><label for="cm-return" id="lbl-cm-return">${pickedType === 'land' ? 'End Date' : 'Return Date'}</label><input id="cm-return" type="date" value="${escapeHtml(data.returnDate || '')}"></div>
+          </div>
+          <div class="form-grid">
             <div class="field"><label for="cm-final">Final Payment Date</label><input id="cm-final" type="date" value="${escapeHtml(data.finalPaymentDate)}"></div>
+            <div class="field"><label for="cm-port" id="lbl-cm-port">${pickedType === 'land' ? 'Destination' : 'Departure Port'}</label><input id="cm-port" type="text" placeholder="${pickedType === 'land' ? 'City, State' : 'Galveston, TX'}" value="${escapeHtml(data.departurePort)}"></div>
           </div>
           <div class="form-grid">
-            <div class="field"><label for="cm-port">Departure Port</label><input id="cm-port" type="text" placeholder="Galveston, TX" value="${escapeHtml(data.departurePort)}"></div>
             <div class="field"><label for="cm-res">Confirmation #</label><input id="cm-res" type="text" value="${escapeHtml(data.reservation)}"></div>
+            <div class="field"><label for="cm-cabin" id="lbl-cm-cabin">${pickedType === 'land' ? 'Room Type / #' : 'Cabin'}</label><input id="cm-cabin" type="text" value="${escapeHtml(data.cabin)}"></div>
           </div>
           <div class="form-grid">
-            <div class="field"><label for="cm-cabin">Cabin</label><input id="cm-cabin" type="text" value="${escapeHtml(data.cabin)}"></div>
-            <div class="field"><label for="cm-dining">Dining Time</label><input id="cm-dining" type="text" value="${escapeHtml(data.diningTime)}"></div>
+            <div class="field"><label for="cm-dining" id="lbl-cm-dining">${pickedType === 'land' ? 'Check-In / Check-Out' : 'Dining Time'}</label><input id="cm-dining" type="text" placeholder="${pickedType === 'land' ? 'e.g. 3 PM / 11 AM' : 'e.g. Your Time Dining'}" value="${escapeHtml(data.diningTime)}"></div>
+            <div class="field"><label for="cm-parking" id="lbl-cm-parking">${pickedType === 'land' ? 'Drive / Travel Note' : 'Parking Note'}</label><input id="cm-parking" type="text" placeholder="${pickedType === 'land' ? 'Departure time, route, parking' : 'Port vs. shuttle parking'}" value="${escapeHtml(data.parkingNote)}"></div>
           </div>
-          <div class="field"><label for="cm-parking">Parking Note</label><input id="cm-parking" type="text" value="${escapeHtml(data.parkingNote)}"></div>
           <div class="field"><label>Color Dot</label>
             <div class="swatch-row">
               ${ACCENT_KEYS.map(k => `<button type="button" class="swatch-btn ${pickedAccent === k ? 'selected' : ''}" data-accent="${k}"><span class="cruise-dot" style="background:${ACCENT_THEMES[k].light}"></span>${ACCENT_THEMES[k].name}</button>`).join('')}
             </div>
           </div>
+          <label class="export-opt-row" for="cm-include-flights" style="margin-bottom:12px;">
+            <input id="cm-include-flights" type="checkbox" ${data.includeFlights ? 'checked' : ''}>
+            <span>
+              <strong style="display:flex;align-items:center;gap:6px;font-size:0.9rem;">${getPlaneIconSvg(15)}<span>Flying for this trip? (Show Flight Info)</span></strong>
+              <span style="display:block;font-size:0.78rem;color:var(--text-muted);margin-top:2px;">Optional — turn off anytime to hide without deleting saved flights.</span>
+            </span>
+          </label>
           <div class="field"><label for="cm-notes">Notes</label><textarea id="cm-notes">${escapeHtml(data.notes)}</textarea></div>
           <div class="modal-footer">
             <button class="btn btn-soft" type="button" id="m-cancel">Cancel</button>
-            <button class="btn btn-primary" type="button" id="m-save">Save Cruise</button>
+            <button class="btn btn-primary" type="button" id="m-save">Save Trip</button>
           </div>
         `);
+
+        const applyModalTypeLabels = (type) => {
+          const isLand = type === 'land';
+          document.getElementById('lbl-cm-ship').textContent = isLand ? 'Hotel / Stay' : 'Ship';
+          document.getElementById('cm-ship').placeholder = isLand ? 'Hotel name' : 'Carnival Breeze';
+          document.getElementById('lbl-cm-sail').textContent = isLand ? 'Start Date' : 'Sail Date';
+          document.getElementById('lbl-cm-return').textContent = isLand ? 'End Date' : 'Return Date';
+          document.getElementById('lbl-cm-port').textContent = isLand ? 'Destination' : 'Departure Port';
+          document.getElementById('cm-port').placeholder = isLand ? 'City, State' : 'Galveston, TX';
+          document.getElementById('lbl-cm-cabin').textContent = isLand ? 'Room Type / #' : 'Cabin';
+          document.getElementById('lbl-cm-dining').textContent = isLand ? 'Check-In / Check-Out' : 'Dining Time';
+          document.getElementById('cm-dining').placeholder = isLand ? 'e.g. 3 PM / 11 AM' : 'e.g. Your Time Dining';
+          document.getElementById('lbl-cm-parking').textContent = isLand ? 'Drive / Travel Note' : 'Parking Note';
+          document.getElementById('cm-parking').placeholder = isLand ? 'Departure time, route, parking' : 'Port vs. shuttle parking';
+        };
+
+        document.querySelectorAll('[data-trip-type]').forEach(btn => btn.addEventListener('click', () => {
+          pickedType = btn.dataset.tripType === 'land' ? 'land' : 'cruise';
+          document.querySelectorAll('[data-trip-type]').forEach(b => b.classList.toggle('selected', b.dataset.tripType === pickedType));
+          applyModalTypeLabels(pickedType);
+        }));
 
         document.querySelectorAll('[data-accent]').forEach(btn => btn.addEventListener('click', () => {
           pickedAccent = btn.dataset.accent;
@@ -3275,16 +3666,19 @@
           const name = (document.getElementById('cm-name').value || '').trim();
           if (!name) { showToast('Please enter a trip name'); return; }
           const sailDate = document.getElementById('cm-sail').value;
+          const returnDate = document.getElementById('cm-return').value;
           const finalPaymentDate = document.getElementById('cm-final').value;
           const status = document.getElementById('cm-status').value;
 
           if (isEdit && existing) {
             Object.assign(existing, {
+              tripType: pickedType,
               name,
               ship: document.getElementById('cm-ship').value.trim(),
               status,
               archived: status === 'completed',
               sailDate,
+              returnDate,
               finalPaymentDate,
               departurePort: document.getElementById('cm-port').value.trim(),
               reservation: document.getElementById('cm-res').value.trim(),
@@ -3292,15 +3686,19 @@
               diningTime: document.getElementById('cm-dining').value.trim(),
               parkingNote: document.getElementById('cm-parking').value.trim(),
               colorAccent: pickedAccent,
+              includeFlights: Boolean(document.getElementById('cm-include-flights').checked),
               notes: document.getElementById('cm-notes').value.trim()
             });
           } else {
             const newC = normalizeCruise({
               id: uid('cruise'),
+              tripType: pickedType,
               name,
+              line: pickedType === 'land' ? '' : 'Carnival Cruise Line',
               ship: document.getElementById('cm-ship').value.trim(),
               status,
               sailDate,
+              returnDate,
               finalPaymentDate,
               departurePort: document.getElementById('cm-port').value.trim(),
               reservation: document.getElementById('cm-res').value.trim(),
@@ -3308,8 +3706,10 @@
               diningTime: document.getElementById('cm-dining').value.trim(),
               parkingNote: document.getElementById('cm-parking').value.trim(),
               colorAccent: pickedAccent,
+              includeFlights: Boolean(document.getElementById('cm-include-flights').checked),
+              flights: [],
               notes: document.getElementById('cm-notes').value.trim(),
-              milestones: buildDefaultMilestones(sailDate, finalPaymentDate)
+              milestones: buildDefaultMilestones(sailDate, finalPaymentDate, pickedType)
             }, state.cruises.length);
             state.cruises.push(newC);
             state.activeCruiseId = newC.id;
@@ -3317,7 +3717,7 @@
           saveState();
           closeModal();
           renderCurrentView();
-          showToast(isEdit ? 'Cruise updated' : 'Cruise added!');
+          showToast(isEdit ? 'Trip updated' : 'Trip added!');
         });
       }
 
@@ -3331,10 +3731,10 @@
             <h3 class="modal-title" id="modal-title">${existing ? 'Edit Budget Item' : 'Add Budget Item'}</h3>
             <button class="icon-circle-btn" type="button" id="m-close-x">&times;</button>
           </div>
-          <div class="field"><label for="bm-title">Item Name</label><input id="bm-title" type="text" placeholder="e.g. Cruise Fare" value="${escapeHtml(d.title)}"></div>
+          <div class="field"><label for="bm-title">Item Name</label><input id="bm-title" type="text" placeholder="${isLandTrip(c) ? 'e.g. Hotel / Lodging' : 'e.g. Cruise Fare'}" value="${escapeHtml(d.title)}"></div>
           <div class="form-grid">
             <div class="field"><label for="bm-cat">Category</label>
-              <select id="bm-cat">${BUDGET_CATEGORIES.map(cat => `<option value="${escapeHtml(cat)}" ${d.category === cat ? 'selected' : ''}>${escapeHtml(cat)}</option>`).join('')}</select>
+              <select id="bm-cat">${BUDGET_CATEGORIES.map(cat => `<option value="${escapeHtml(cat)}" ${d.category === cat ? 'selected' : ''}>${escapeHtml(getBudgetCategoryLabel(c, cat))}</option>`).join('')}</select>
             </div>
             <div class="field"><label for="bm-due">Due Date</label><input id="bm-due" type="date" value="${escapeHtml(d.dueDate)}"></div>
           </div>
@@ -3387,7 +3787,7 @@
             <button class="icon-circle-btn" type="button" id="m-close-x">&times;</button>
           </div>
           <p class="privacy-note">Saved only on this device in browser local storage (not encrypted). Avoid storing real balances on a shared or unlocked device.</p>
-          <div class="field"><label for="gc-nick">Nickname</label><input id="gc-nick" type="text" placeholder="e.g. AARP Gift Card" value="${escapeHtml(d.nickname)}"></div>
+          <div class="field"><label for="gc-nick">Nickname</label><input id="gc-nick" type="text" placeholder="${isLandTrip(c) ? 'e.g. Hotel / Dining / Gas Card' : 'e.g. AARP Gift Card'}" value="${escapeHtml(d.nickname)}"></div>
           <div class="field">
             <label for="gc-number">Gift Card Number</label>
             <input id="gc-number" type="text" inputmode="numeric" autocomplete="off" maxlength="32" placeholder="Full number or just last 4 digits" value="${escapeHtml(initialCardVal)}">
@@ -3403,8 +3803,8 @@
             </div>
             <div class="field"><label for="gc-scope">Assign To</label>
               <select id="gc-scope">
-                <option value="${escapeHtml(c.id)}" ${d.cruiseId === c.id ? 'selected' : ''}>This Cruise (${escapeHtml(c.name)})</option>
-                <option value="shared" ${(!d.cruiseId || d.cruiseId === 'shared') ? 'selected' : ''}>Shared Pool (Any Cruise)</option>
+                <option value="${escapeHtml(c.id)}" ${d.cruiseId === c.id ? 'selected' : ''}>${isLandTrip(c) ? 'This Trip' : 'This Cruise'} (${escapeHtml(c.name)})</option>
+                <option value="shared" ${(!d.cruiseId || d.cruiseId === 'shared') ? 'selected' : ''}>Shared Pool (Any Trip)</option>
               </select>
             </div>
           </div>
@@ -3457,7 +3857,7 @@
           const payload = {
             id: existing ? existing.id : uid('gc'),
             cruiseId: document.getElementById('gc-scope').value,
-            brand: 'Cruise Gift Card',
+            brand: isLandTrip(c) ? 'Travel Gift Card' : 'Cruise Gift Card',
             nickname: (document.getElementById('gc-nick').value || '').trim() || 'Gift Card',
             last4: sanitizeLast4(rawNum),
             cardNumber: rawNum.length > 4 ? rawNum : '',
@@ -3493,8 +3893,8 @@
           </div>
           <div class="field"><label for="ce-scope">Assign To</label>
             <select id="ce-scope">
-              <option value="${escapeHtml(c.id)}" ${d.cruiseId === c.id ? 'selected' : ''}>This Cruise (${escapeHtml(c.name)})</option>
-              <option value="shared" ${(!d.cruiseId || d.cruiseId === 'shared') ? 'selected' : ''}>Shared Pool (Any Cruise)</option>
+              <option value="${escapeHtml(c.id)}" ${d.cruiseId === c.id ? 'selected' : ''}>${isLandTrip(c) ? 'This Trip' : 'This Cruise'} (${escapeHtml(c.name)})</option>
+              <option value="shared" ${(!d.cruiseId || d.cruiseId === 'shared') ? 'selected' : ''}>Shared Pool (Any Trip)</option>
             </select>
           </div>
           <div class="field"><label for="ce-notes">Notes</label><input id="ce-notes" type="text" value="${escapeHtml(d.notes)}"></div>
@@ -3616,7 +4016,7 @@
           </div>
           <div class="field"><label for="pk-text">Item</label><input id="pk-text" type="text" value="${escapeHtml(existing.text)}"></div>
           <div class="field"><label for="pk-cat">Category</label>
-            <select id="pk-cat">${PACKING_CATEGORIES.map(cat => `<option value="${escapeHtml(cat)}" ${existing.category === cat ? 'selected' : ''}>${escapeHtml(cat)}</option>`).join('')}</select>
+            <select id="pk-cat">${PACKING_CATEGORIES.map(cat => `<option value="${escapeHtml(cat)}" ${existing.category === cat ? 'selected' : ''}>${escapeHtml(getPackingCategoryLabel(c, cat))}</option>`).join('')}</select>
           </div>
           <div class="field" style="flex-direction:row;align-items:center;gap:10px;">
             <input id="pk-quick" type="checkbox" style="width:20px;min-height:20px;" ${existing.quick ? 'checked' : ''}>
@@ -3678,25 +4078,28 @@
 
       function openStopModal(stopId) {
         const c = getActiveCruise();
+        const land = isLandTrip(c);
+        const typeList = getStopTypesForTrip(c);
         const existing = stopId ? c.itinerary.find(x => x.id === stopId) : null;
         const d = existing || { dayNum: c.itinerary.length + 1, date: '', type: 'port', port: '', time: '', excursion: '', notes: '' };
+        const autoDate = getResolvedStopDate(c, d);
         openModal(`
           <div class="modal-header">
-            <h3 class="modal-title" id="modal-title">${existing ? 'Edit Stop' : 'Add Itinerary Stop'}</h3>
+            <h3 class="modal-title" id="modal-title">${existing ? (land ? 'Edit Day / Stop' : 'Edit Stop') : (land ? 'Add Day / Stop' : 'Add Itinerary Stop')}</h3>
             <button class="icon-circle-btn" type="button" id="m-close-x">&times;</button>
           </div>
           <div class="form-grid">
             <div class="field"><label for="st-day">Day #</label><input id="st-day" type="number" min="1" value="${d.dayNum}"></div>
             <div class="field"><label for="st-type">Type</label>
-              <select id="st-type">${STOP_TYPES.map(t => `<option value="${t.value}" ${d.type === t.value ? 'selected' : ''}>${t.label}</option>`).join('')}</select>
+              <select id="st-type">${typeList.map(t => `<option value="${t.value}" ${d.type === t.value ? 'selected' : ''}>${t.label}</option>`).join('')}</select>
             </div>
           </div>
-          <div class="field"><label for="st-port">Port / Title</label><input id="st-port" type="text" placeholder="e.g. Cozumel, Mexico" value="${escapeHtml(d.port)}"></div>
+          <div class="field"><label for="st-port">${land ? 'Stop / Title' : 'Port / Title'}</label><input id="st-port" type="text" placeholder="${land ? 'e.g. River Walk & Dinner' : 'e.g. Cozumel, Mexico'}" value="${escapeHtml(d.port)}"></div>
           <div class="form-grid">
-            <div class="field"><label for="st-date">Date</label><input id="st-date" type="date" value="${escapeHtml(d.date)}"></div>
-            <div class="field"><label for="st-time">Time</label><input id="st-time" type="text" placeholder="8:00 AM – 5:00 PM" value="${escapeHtml(d.time)}"></div>
+            <div class="field"><label for="st-date">Date (optional auto)</label><input id="st-date" type="date" value="${escapeHtml(d.date)}"><span class="field-hint">${autoDate ? 'Auto: ' + escapeHtml(formatDisplayDate(autoDate)) : 'Leave blank to auto-compute from start date.'}</span></div>
+            <div class="field"><label for="st-time">Time</label><input id="st-time" type="text" placeholder="${land ? 'e.g. 2:00 PM – 5:00 PM' : '8:00 AM – 5:00 PM'}" value="${escapeHtml(d.time)}"></div>
           </div>
-          <div class="field"><label for="st-exc">Excursion (optional)</label><input id="st-exc" type="text" value="${escapeHtml(d.excursion)}"></div>
+          <div class="field"><label for="st-exc">${land ? 'Activity / Reservation (optional)' : 'Excursion (optional)'}</label><input id="st-exc" type="text" value="${escapeHtml(d.excursion)}"></div>
           <div class="field"><label for="st-notes">Notes</label><input id="st-notes" type="text" value="${escapeHtml(d.notes)}"></div>
           <div class="modal-footer">
             ${existing ? `<button class="btn btn-danger-soft" type="button" id="m-del">Delete</button><span class="spacer"></span>` : ''}
@@ -3714,7 +4117,7 @@
         }
         document.getElementById('m-save').addEventListener('click', () => {
           const port = (document.getElementById('st-port').value || '').trim();
-          if (!port) { showToast('Please enter a port or title'); return; }
+          if (!port) { showToast(land ? 'Please enter a stop or title' : 'Please enter a port or title'); return; }
           const payload = {
             id: existing ? existing.id : uid('st'),
             dayNum: Math.max(1, Number(document.getElementById('st-day').value) || 1),
@@ -3730,6 +4133,81 @@
           c.itinerary.sort((a, b) => a.dayNum - b.dayNum);
           openPanels.ports = true;
           saveState(); closeModal(); renderHome(); showToast('Stop saved');
+        });
+      }
+
+      function openFlightModal(flightId, defaultLabel) {
+        const c = getActiveCruise();
+        if (!Array.isArray(c.flights)) c.flights = [];
+        const existing = flightId ? c.flights.find(x => x.id === flightId) : null;
+        const d = existing || {
+          label: defaultLabel || 'Outbound',
+          airline: '',
+          confirmation: '',
+          depAirport: '',
+          depDate: c.sailDate || '',
+          depTime: '',
+          arrAirport: '',
+          arrDate: c.sailDate || '',
+          arrTime: '',
+          details: ''
+        };
+
+        openModal(`
+          <div class="modal-header">
+            <h3 class="modal-title" id="modal-title" style="display:flex;align-items:center;gap:7px;">${getPlaneIconSvg(18)}<span>${existing ? 'Edit Flight Leg' : 'Add Flight Leg'}</span></h3>
+            <button class="icon-circle-btn" type="button" id="m-close-x">&times;</button>
+          </div>
+          <div class="form-grid">
+            <div class="field"><label for="fl-label">Leg Label</label><input id="fl-label" type="text" placeholder="Outbound / Return / Connection" value="${escapeHtml(d.label)}"></div>
+            <div class="field"><label for="fl-conf">Confirmation #</label><input id="fl-conf" type="text" placeholder="Record locator" value="${escapeHtml(d.confirmation)}"></div>
+          </div>
+          <div class="field"><label for="fl-airline">Airline &amp; Flight #</label><input id="fl-airline" type="text" placeholder="e.g. Southwest · WN 1234" value="${escapeHtml(d.airline)}"></div>
+          <div class="form-grid">
+            <div class="field"><label for="fl-dep-air">From Airport</label><input id="fl-dep-air" type="text" placeholder="e.g. DFW" value="${escapeHtml(d.depAirport)}"></div>
+            <div class="field"><label for="fl-arr-air">To Airport</label><input id="fl-arr-air" type="text" placeholder="e.g. HOU" value="${escapeHtml(d.arrAirport)}"></div>
+          </div>
+          <div class="form-grid">
+            <div class="field"><label for="fl-dep-date">Departure Date</label><input id="fl-dep-date" type="date" value="${escapeHtml(d.depDate)}"></div>
+            <div class="field"><label for="fl-dep-time">Departure Time</label><input id="fl-dep-time" type="text" placeholder="e.g. 9:15 AM" value="${escapeHtml(d.depTime)}"></div>
+          </div>
+          <div class="form-grid">
+            <div class="field"><label for="fl-arr-date">Arrival Date</label><input id="fl-arr-date" type="date" value="${escapeHtml(d.arrDate)}"></div>
+            <div class="field"><label for="fl-arr-time">Arrival Time</label><input id="fl-arr-time" type="text" placeholder="e.g. 10:30 AM" value="${escapeHtml(d.arrTime)}"></div>
+          </div>
+          <div class="field"><label for="fl-details">Gate, Seat, Bag or Notes (optional)</label><input id="fl-details" type="text" placeholder="e.g. Gate B12 · Seat 14A · 1 checked bag" value="${escapeHtml(d.details)}"></div>
+          <div class="modal-footer">
+            ${existing ? `<button class="btn btn-danger-soft" type="button" id="m-del">Delete</button><span class="spacer"></span>` : ''}
+            <button class="btn btn-soft" type="button" id="m-cancel">Cancel</button>
+            <button class="btn btn-primary" type="button" id="m-save">Save Flight</button>
+          </div>
+        `);
+        document.getElementById('m-close-x').addEventListener('click', closeModal);
+        document.getElementById('m-cancel').addEventListener('click', closeModal);
+        if (existing) {
+          document.getElementById('m-del').addEventListener('click', () => {
+            c.flights = c.flights.filter(x => x.id !== existing.id);
+            saveState(); closeModal(); renderHome(); showToast('Flight leg removed');
+          });
+        }
+        document.getElementById('m-save').addEventListener('click', () => {
+          const payload = normalizeFlight({
+            id: existing ? existing.id : uid('fl'),
+            label: (document.getElementById('fl-label').value || '').trim() || 'Flight',
+            airline: document.getElementById('fl-airline').value.trim(),
+            confirmation: document.getElementById('fl-conf').value.trim(),
+            depAirport: document.getElementById('fl-dep-air').value.trim().toUpperCase(),
+            depDate: document.getElementById('fl-dep-date').value,
+            depTime: document.getElementById('fl-dep-time').value.trim(),
+            arrAirport: document.getElementById('fl-arr-air').value.trim().toUpperCase(),
+            arrDate: document.getElementById('fl-arr-date').value,
+            arrTime: document.getElementById('fl-arr-time').value.trim(),
+            details: document.getElementById('fl-details').value.trim()
+          });
+          if (existing) Object.assign(existing, payload);
+          else c.flights.push(payload);
+          c.includeFlights = true;
+          saveState(); closeModal(); renderHome(); showToast(existing ? 'Flight updated' : 'Flight added!');
         });
       }
 
