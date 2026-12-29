@@ -239,7 +239,7 @@
       color: var(--text-secondary);
       font-weight: 600;
       font-size: 0.9rem;
-      min-height: 40px;
+      min-height: 44px;
       border-radius: 11px;
       display: inline-flex;
       align-items: center;
@@ -563,8 +563,8 @@
     .btn-soft { background: var(--surface-alt); color: var(--text); border-color: var(--border); }
     .btn-soft:hover { background: var(--surface-hover); }
     .btn-danger-soft { background: var(--danger-soft); color: var(--danger-text); }
-    .btn-sm { min-height: 38px; padding: 0 12px; font-size: 0.83rem; border-radius: 10px; }
-    .btn-icon { width: 40px; min-height: 40px; padding: 0; }
+    .btn-sm { min-height: 44px; padding: 0 12px; font-size: 0.83rem; border-radius: 10px; }
+    .btn-icon { width: 40px; min-height: 44px; padding: 0; }
     .btn-block { width: 100%; }
 
     .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -622,7 +622,7 @@
       color: var(--text-secondary);
       font-size: 0.84rem;
       font-weight: 600;
-      min-height: 38px;
+      min-height: 44px;
       border-radius: 999px;
       padding: 0 10px;
       transition: all 0.15s ease;
@@ -647,7 +647,7 @@
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text-secondary);
-      min-height: 38px;
+      min-height: 44px;
       padding: 0 13px;
       border-radius: 999px;
       font-size: 0.82rem;
@@ -878,7 +878,7 @@
     /* Accent Swatches */
     .swatch-row { display: flex; flex-wrap: wrap; gap: 8px; }
     .swatch-btn {
-      min-height: 40px;
+      min-height: 44px;
       padding: 0 12px;
       border-radius: 999px;
       border: 2px solid var(--border);
@@ -1151,7 +1151,7 @@
     }
     .stop-reorder .btn-icon {
       width: 34px;
-      min-height: 34px;
+      min-height: 44px;
       font-size: 0.9rem;
       padding: 0;
     }
@@ -1542,9 +1542,34 @@
         return lines.join('\r\n');
       }
 
+      function icsFoldLine(line) {
+        const str = String(line || '');
+        const encoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
+        const byteLen = (s) => encoder ? encoder.encode(s).length : unescape(encodeURIComponent(s)).length;
+        if (byteLen(str) <= 75) return str;
+        const out = [];
+        let chunk = '';
+        let chunkBytes = 0;
+        let maxBytes = 75;
+        for (const ch of str) {
+          const chBytes = byteLen(ch);
+          if (chunkBytes + chBytes > maxBytes && chunk.length > 0) {
+            out.push(chunk);
+            chunk = ' ' + ch;
+            chunkBytes = 1 + chBytes;
+            maxBytes = 75;
+          } else {
+            chunk += ch;
+            chunkBytes += chBytes;
+          }
+        }
+        if (chunk.length > 0) out.push(chunk);
+        return out.join('\r\n');
+      }
+
       function wrapICSCalendar(events, calName) {
         const cleanEvents = events.filter(Boolean);
-        return [
+        const rawLines = [
           'BEGIN:VCALENDAR',
           'VERSION:2.0',
           'PRODID:-//Trip Organizer//Simplified Edition//EN',
@@ -1552,9 +1577,9 @@
           'METHOD:PUBLISH',
           `X-WR-CALNAME:${icsEscape(calName || 'Trip Organizer')}`,
           ...cleanEvents,
-          'END:VCALENDAR',
-          ''
-        ].join('\r\n');
+          'END:VCALENDAR'
+        ].join('\r\n').split('\r\n');
+        return rawLines.map(icsFoldLine).join('\r\n') + '\r\n';
       }
 
       function buildSingleStopICS(trip, stop) {
@@ -1987,6 +2012,7 @@
               <span id="sl-size-badge" class="badge badge-pool">Ready</span>
             </div>
             <textarea id="sl-url-box" class="share-link-box" readonly></textarea>
+            <p id="sl-warn-note" class="privacy-note" role="status" style="display:none;margin-top:8px;"></p>
           </div>
           <div class="modal-footer" style="margin-top:10px;">
             <button class="btn btn-soft" type="button" id="m-cancel">Close</button>
@@ -2004,6 +2030,8 @@
             urlBox.value = 'Select at least one trip above.';
             badge.className = 'badge badge-looking';
             badge.textContent = '0 trips';
+            const wn = document.getElementById('sl-warn-note');
+            if (wn) wn.style.display = 'none';
             return;
           }
           const payload = buildShareTripPayload(ids, opts);
@@ -2012,12 +2040,22 @@
           currentUrl = base + hash;
           urlBox.value = currentUrl;
           const len = currentUrl.length;
-          if (len > 4500) {
+          const isUncompressed = hash.includes('=j1.');
+          const warnNote = document.getElementById('sl-warn-note');
+          if (len > 4000 || isUncompressed) {
             badge.className = 'badge badge-looking';
-            badge.textContent = `~${len.toLocaleString()} chars · Long (try fewer trips or .json)`;
+            badge.textContent = `~${len.toLocaleString()} chars · ${isUncompressed ? 'Uncompressed link' : 'Long link'}`;
+            if (warnNote) {
+              const reason = isUncompressed
+                ? 'Your browser created an uncompressed link (j1.). '
+                : `This link is ${len.toLocaleString()} characters long. `;
+              warnNote.textContent = `${reason}For best reliability in iMessage or email, try fewer trips or use "Export .json File" instead.`;
+              warnNote.style.display = 'block';
+            }
           } else {
             badge.className = 'badge badge-savings';
             badge.textContent = `~${len.toLocaleString()} chars · Great for texting`;
+            if (warnNote) warnNote.style.display = 'none';
           }
         };
 
@@ -2987,17 +3025,63 @@
         setTimeout(() => { el.remove(); }, 2600);
       }
 
+      let lastModalOpener = null;
+
+      function getModalFocusable(sheet) {
+        if (!sheet || typeof sheet.querySelectorAll !== 'function') return [];
+        const sel = 'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+        return Array.from(sheet.querySelectorAll(sel)).filter(el => el && (!el.style || el.style.display !== 'none'));
+      }
+
+      function handleModalFocusTrap(e) {
+        if (e.key !== 'Tab') return;
+        const backdrop = document.getElementById('modal-backdrop');
+        const sheet = document.getElementById('modal-sheet');
+        if (!backdrop || !backdrop.classList.contains('open') || !sheet) return;
+        const focusable = getModalFocusable(sheet);
+        if (!focusable.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey) {
+          if (document.activeElement === first || !sheet.contains || !sheet.contains(document.activeElement)) {
+            e.preventDefault();
+            if (typeof last.focus === 'function') last.focus();
+          }
+        } else {
+          if (document.activeElement === last || !sheet.contains || !sheet.contains(document.activeElement)) {
+            e.preventDefault();
+            if (typeof first.focus === 'function') first.focus();
+          }
+        }
+      }
+
       function openModal(html) {
         const backdrop = document.getElementById('modal-backdrop');
         const sheet = document.getElementById('modal-sheet');
+        if (!backdrop.classList.contains('open')) {
+          lastModalOpener = document.activeElement || null;
+        }
         sheet.innerHTML = html;
         backdrop.classList.add('open');
+        const focusable = getModalFocusable(sheet);
+        if (focusable.length && typeof focusable[0].focus === 'function') {
+          setTimeout(() => { try { focusable[0].focus(); } catch (_) {} }, 10);
+        }
       }
 
       function closeModal() {
         const backdrop = document.getElementById('modal-backdrop');
         backdrop.classList.remove('open');
+        if (lastModalOpener && typeof lastModalOpener.focus === 'function') {
+          const toFocus = lastModalOpener;
+          lastModalOpener = null;
+          setTimeout(() => { try { toFocus.focus(); } catch (_) {} }, 10);
+        } else {
+          lastModalOpener = null;
+        }
       }
+
+      document.addEventListener('keydown', handleModalFocusTrap);
 
       function openConfirmModal(title, bodyText, confirmLabel, onConfirm, isDanger) {
         openModal(`
@@ -5153,6 +5237,7 @@
             <div class="field"><label for="htl-out-time">Check-Out Time</label><input id="htl-out-time" type="text" placeholder="e.g. 11:00 AM" value="${escapeHtml(d.checkOutTime)}"></div>
           </div>
           <div class="field"><label for="htl-notes">Address, Phone, Shuttle, Parking or Notes</label><textarea id="htl-notes" placeholder="Optional shuttle schedule, parking fee, phone #">${escapeHtml(d.notes)}</textarea></div>
+          <p id="htl-date-error" class="privacy-note" role="alert" style="display:none;color:var(--danger-text);border-color:var(--danger-soft);background:var(--danger-soft);margin:8px 0 0;"></p>
           <div class="modal-footer">
             ${existing ? `<button class="btn btn-danger-soft" type="button" id="m-del">Delete</button><span class="spacer"></span>` : ''}
             <button class="btn btn-soft" type="button" id="m-cancel">Cancel</button>
@@ -5168,14 +5253,27 @@
           });
         }
         document.getElementById('m-save').addEventListener('click', () => {
+          const inDate = document.getElementById('htl-in-date').value;
+          const outDate = document.getElementById('htl-out-date').value;
+          const errEl = document.getElementById('htl-date-error');
+          if (inDate && outDate && outDate < inDate) {
+            if (errEl) {
+              errEl.textContent = 'Check-out date cannot be earlier than check-in date.';
+              errEl.style.display = 'block';
+            }
+            const outInput = document.getElementById('htl-out-date');
+            if (outInput) outInput.focus();
+            return;
+          }
+          if (errEl) errEl.style.display = 'none';
           const payload = normalizeHotel({
             id: existing ? existing.id : uid('htl'),
             label: (document.getElementById('htl-label').value || '').trim() || 'Hotel Stay',
             name: document.getElementById('htl-name').value.trim(),
             confirmation: document.getElementById('htl-conf').value.trim(),
-            checkInDate: document.getElementById('htl-in-date').value,
+            checkInDate: inDate,
             checkInTime: document.getElementById('htl-in-time').value.trim(),
-            checkOutDate: document.getElementById('htl-out-date').value,
+            checkOutDate: outDate,
             checkOutTime: document.getElementById('htl-out-time').value.trim(),
             notes: document.getElementById('htl-notes').value.trim()
           });
