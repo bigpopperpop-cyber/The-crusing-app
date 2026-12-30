@@ -1442,6 +1442,7 @@
           savings: true,
           flights: true,
           hotel: true,
+          ground: true,
           details: true,
           extras: true
         };
@@ -1455,6 +1456,7 @@
           savings: typeof raw.savings === 'boolean' ? raw.savings : base.savings,
           flights: typeof raw.flights === 'boolean' ? raw.flights : base.flights,
           hotel: typeof raw.hotel === 'boolean' ? raw.hotel : base.hotel,
+          ground: typeof raw.ground === 'boolean' ? raw.ground : base.ground,
           details: typeof raw.details === 'boolean' ? raw.details : base.details,
           extras: typeof raw.extras === 'boolean' ? raw.extras : base.extras
         };
@@ -1753,6 +1755,29 @@
             alarm: '-P1D'
           }));
         });
+        if (trip.includeGround && Array.isArray(trip.groundItems)) {
+          trip.groundItems.forEach(g => {
+            if (!g || !g.date) return;
+            const title = g.label ? `${g.type}: ${g.label}` : g.type;
+            const desc = [
+              `Type: ${g.type}`,
+              g.confirmation ? `Confirmation / Spot: ${g.confirmation}` : '',
+              g.time ? `Time: ${g.time}` : '',
+              g.costNote ? `Est. Cost (note): ${g.costNote}` : '',
+              g.notes || ''
+            ].filter(Boolean).join('\n');
+            const safeEnd = (g.endDate && g.endDate >= g.date) ? g.endDate : g.date;
+            events.push(buildICSEvent({
+              uid: `ground-${trip.id}-${g.id}`,
+              summary: title,
+              startDate: g.date,
+              endDate: safeEnd,
+              location: g.location || '',
+              description: desc,
+              alarm: '-P1D'
+            }));
+          });
+        }
         return events.length ? wrapICSCalendar(events, trip.name) : '';
       }
 
@@ -1841,6 +1866,8 @@
             flights: (inc.itinerary && Array.isArray(c.flights)) ? c.flights.map(fl => Object.assign({}, fl)) : [],
             includeHotel: Boolean(inc.itinerary && c.tripType !== 'land' && c.includeHotel),
             hotels: (inc.itinerary && c.tripType !== 'land' && Array.isArray(c.hotels)) ? c.hotels.map(h => Object.assign({}, h)) : [],
+            includeGround: Boolean(inc.itinerary && c.includeGround),
+            groundItems: (inc.itinerary && Array.isArray(c.groundItems)) ? c.groundItems.map(g => Object.assign({}, g)) : [],
             itinerary: inc.itinerary ? (c.itinerary || []).map(st => Object.assign({}, st)) : [],
             budgetItems: inc.budget ? (c.budgetItems || []).map(b => Object.assign({}, b)) : [],
             packingItems: inc.checklist ? (c.packingItems || []).map(p => Object.assign({}, p)) : [],
@@ -2012,7 +2039,7 @@
           <div class="home-sections-box">
             <strong style="display:block;font-size:0.84rem;margin-bottom:6px;">Include Details</strong>
             <div class="home-sections-grid">
-              <label class="hs-check" for="sl-inc-it"><input id="sl-inc-it" type="checkbox" checked><span>Itinerary, Flights &amp; Hotel</span></label>
+              <label class="hs-check" for="sl-inc-it"><input id="sl-inc-it" type="checkbox" checked><span>Itinerary, Flights, Hotel &amp; Ground</span></label>
               <label class="hs-check" for="sl-inc-bu"><input id="sl-inc-bu" type="checkbox" checked><span>Budget Items</span></label>
               <label class="hs-check" for="sl-inc-ch"><input id="sl-inc-ch" type="checkbox" checked><span>Checklist &amp; Packing</span></label>
             </div>
@@ -2108,6 +2135,59 @@
         const blob = new Blob([icsText], { type: 'text/calendar;charset=utf-8' });
         downloadBlob(blob, filename);
         if (toastLabel) showToast(toastLabel);
+      }
+
+      const GROUND_TYPES = [
+        'Parking / Garage',
+        'Uber / Lyft / Taxi',
+        'Shuttle / Transfer',
+        'Rental Car',
+        'Other'
+      ];
+
+      function getGroundIconSvg(size) {
+        const px = Number(size) || 16;
+        return `<svg class="trip-type-icon ground-icon-parking" width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"></rect><path d="M9 17V7h4a3 3 0 0 1 0 6H9"></path></svg>`;
+      }
+
+      function normalizeGroundItem(g, idx) {
+        const obj = g && typeof g === 'object' ? g : {};
+        const type = GROUND_TYPES.includes(obj.type) ? obj.type : 'Parking / Garage';
+        return {
+          id: obj.id || uid('gnd' + (idx || 0)),
+          type,
+          label: String(obj.label || ''),
+          confirmation: String(obj.confirmation || ''),
+          date: String(obj.date || ''),
+          time: String(obj.time || ''),
+          endDate: String(obj.endDate || ''),
+          location: String(obj.location || ''),
+          costNote: String(obj.costNote || ''),
+          notes: String(obj.notes || '')
+        };
+      }
+
+      function buildSingleGroundICS(trip, g) {
+        if (!g || !g.date) return '';
+        const title = g.label ? `${g.type}: ${g.label}` : g.type;
+        const desc = [
+          `Type: ${g.type}`,
+          g.confirmation ? `Confirmation / Spot: ${g.confirmation}` : '',
+          g.time ? `Time: ${g.time}` : '',
+          g.costNote ? `Est. Cost (note): ${g.costNote}` : '',
+          g.notes || ''
+        ].filter(Boolean).join('\n');
+        const safeEnd = (g.endDate && g.endDate >= g.date) ? g.endDate : g.date;
+        const ev = buildICSEvent({
+          uid: `ground-${trip.id}-${g.id}`,
+          summary: title,
+          startDate: g.date,
+          endDate: safeEnd,
+          location: g.location || '',
+          description: desc,
+          alarm: '-P1D'
+        });
+        return wrapICSCalendar([ev], `${trip.name} Ground & Parking`);
       }
 
       function getHotelIconSvg(size) {
@@ -2762,6 +2842,8 @@
           flights: Array.isArray(obj.flights) ? obj.flights.map((fl, i) => normalizeFlight(fl, i)) : [],
           includeHotel: Boolean(obj.includeHotel),
           hotels: Array.isArray(obj.hotels) ? obj.hotels.map((h, i) => normalizeHotel(h, i)) : [],
+          includeGround: Boolean(obj.includeGround),
+          groundItems: Array.isArray(obj.groundItems) ? obj.groundItems.map((g, i) => normalizeGroundItem(g, i)) : [],
           drinkCalc: Object.assign(defaultDrinkCalc(), obj.drinkCalc && typeof obj.drinkCalc === 'object' ? obj.drinkCalc : {})
         };
       }
@@ -3117,7 +3199,7 @@
         `);
         const hsAllBtn = document.getElementById('cm-hs-select-all');
         if (hsAllBtn) hsAllBtn.addEventListener('click', () => {
-          ['hs-countdown', 'hs-savings', 'hs-flights', 'hs-hotel', 'hs-details', 'hs-extras'].forEach(id => {
+          ['hs-countdown', 'hs-savings', 'hs-flights', 'hs-hotel', 'hs-ground', 'hs-details', 'hs-extras'].forEach(id => {
             const box = document.getElementById(id);
             if (box) box.checked = true;
           });
@@ -3176,9 +3258,10 @@
         const showSavings = hs.savings;
         const showFlights = Boolean(c.includeFlights && hs.flights);
         const showHotel = Boolean(!land && c.includeHotel && hs.hotel);
+        const showGround = Boolean(c.includeGround && hs.ground);
         const showDetails = hs.details;
         const showExtras = Boolean(!land && hs.extras);
-        const anyBodyCard = showSavings || showFlights || showHotel || showDetails || showExtras;
+        const anyBodyCard = showSavings || showFlights || showHotel || showGround || showDetails || showExtras;
         const m = computeMetrics(c, includeSharedInBudget);
         const status = getCruiseStatus(c);
         const stMeta = getStatusMeta(status);
@@ -3395,6 +3478,50 @@
           </div>
           ` : ''}
 
+          ${showGround ? `
+          <div class="card" id="card-ground">
+            <div class="section-head" style="margin-bottom:10px;">
+              <div>
+                <h2 class="section-title" style="display:flex;align-items:center;gap:7px;">${getGroundIconSvg(18)}<span>Ground &amp; Parking</span></h2>
+                <p class="section-sub">${(c.groundItems || []).length} ${(c.groundItems || []).length === 1 ? 'item' : 'items'} saved</p>
+              </div>
+              <button class="btn btn-sm btn-soft" type="button" id="btn-hide-ground">Hide Ground &amp; Parking</button>
+            </div>
+            <div class="item-list" style="margin-bottom:12px;">
+              ${(c.groundItems || []).length ? c.groundItems.map(g => {
+                const dateLabel = g.date
+                  ? `${formatDisplayDate(g.date)}${g.time ? ' · ' + escapeHtml(g.time) : ''}${g.endDate && g.endDate !== g.date ? ' → ' + formatDisplayDate(g.endDate) : ''}`
+                  : 'Date not set';
+                return `
+                  <div class="item-row" style="align-items:flex-start;flex-direction:column;gap:8px;">
+                    <div style="width:100%;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+                      <div style="min-width:0;">
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:2px;">
+                          <span class="badge badge-pool" style="font-size:0.7rem;">${escapeHtml(g.type)}</span>
+                          ${g.costNote ? `<span class="badge badge-looking" style="font-size:0.7rem;">Est. ${escapeHtml(g.costNote)}</span>` : ''}
+                        </div>
+                        <div class="item-title">${escapeHtml(g.label || g.type)}</div>
+                        <div class="item-meta">${dateLabel}${g.location ? ' · ' + escapeHtml(g.location) : ''}</div>
+                        ${g.confirmation ? `<div class="item-meta" style="margin-top:2px;">Conf / Spot: <strong>${escapeHtml(g.confirmation)}</strong></div>` : ''}
+                        ${g.notes ? `<div class="item-meta" style="margin-top:2px;">${escapeHtml(g.notes)}</div>` : ''}
+                      </div>
+                    </div>
+                    <div style="display:flex;flex-wrap:wrap;gap:6px;width:100%;">
+                      ${g.confirmation ? `<button class="btn btn-sm btn-soft" type="button" data-copy-ground-conf="${escapeHtml(g.confirmation)}">Copy Conf #</button>` : ''}
+                      ${g.date ? `<button class="btn btn-sm btn-soft" type="button" data-ics-ground="${escapeHtml(g.id)}">+ Calendar</button>` : ''}
+                      <button class="btn btn-sm btn-soft" type="button" data-edit-ground="${escapeHtml(g.id)}">Edit</button>
+                    </div>
+                  </div>
+                `;
+              }).join('') : `<div class="empty-state">${land ? 'No parking or rides saved yet. Add a garage, Uber, or shuttle below.' : 'No port parking or rides saved yet. Add a garage, Uber, or shuttle below.'}</div>`}
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <button class="btn btn-sm btn-primary" type="button" id="btn-add-ground-parking">+ Parking / Garage</button>
+              <button class="btn btn-sm btn-soft" type="button" id="btn-add-ground-uber">+ Uber / Rideshare</button>
+              <button class="btn btn-sm btn-soft" type="button" id="btn-add-ground-shuttle">+ Shuttle / Other</button>
+            </div>
+          </div>` : ''}
+
           ${showDetails ? `<div class="disclosure ${openPanels.ports ? 'open' : ''}" id="disc-ports">
             <button class="disclosure-trigger" type="button" data-toggle-panel="ports">
               <div>
@@ -3489,6 +3616,13 @@
                       <div style="font-size:0.78rem;color:var(--text-muted);">Show or hide pre/post-cruise stays without losing saved hotels.</div>
                     </div>
                     <input id="opt-extra-hotel" type="checkbox" ${c.includeHotel ? 'checked' : ''}>
+                  </label>
+                  <label class="extras-toggle-row" for="opt-extra-ground">
+                    <div>
+                      <div style="font-weight:700;font-size:0.9rem;display:flex;align-items:center;gap:6px;">${getGroundIconSvg(14)}<span>Ground &amp; Parking (This Cruise)</span></div>
+                      <div style="font-size:0.78rem;color:var(--text-muted);">Show or hide parking garages, Ubers &amp; shuttles without losing saved details.</div>
+                    </div>
+                    <input id="opt-extra-ground" type="checkbox" ${c.includeGround ? 'checked' : ''}>
                   </label>
                 </div>
               ` : ''}
@@ -3645,6 +3779,41 @@
           saveState();
           renderHome();
           showToast(c.includeHotel ? 'Hotel Booking shown' : 'Hotel Booking hidden');
+        });
+        const optGround = document.getElementById('opt-extra-ground');
+        if (optGround) optGround.addEventListener('change', e => {
+          c.includeGround = Boolean(e.target.checked);
+          saveState();
+          renderHome();
+          showToast(c.includeGround ? 'Ground & Parking shown' : 'Ground & Parking hidden');
+        });
+        const hideGroundBtn = document.getElementById('btn-hide-ground');
+        if (hideGroundBtn) hideGroundBtn.addEventListener('click', () => {
+          c.includeGround = false;
+          saveState();
+          renderHome();
+          showToast('Ground & Parking hidden (saved items kept)');
+        });
+        const addGndPark = document.getElementById('btn-add-ground-parking');
+        if (addGndPark) addGndPark.addEventListener('click', () => openGroundModal(null, 'Parking / Garage'));
+        const addGndUber = document.getElementById('btn-add-ground-uber');
+        if (addGndUber) addGndUber.addEventListener('click', () => openGroundModal(null, 'Uber / Lyft / Taxi'));
+        const addGndShuttle = document.getElementById('btn-add-ground-shuttle');
+        if (addGndShuttle) addGndShuttle.addEventListener('click', () => openGroundModal(null, 'Shuttle / Transfer'));
+        document.querySelectorAll('[data-edit-ground]').forEach(btn => {
+          btn.addEventListener('click', () => openGroundModal(btn.dataset.editGround));
+        });
+        document.querySelectorAll('[data-copy-ground-conf]').forEach(btn => {
+          btn.addEventListener('click', () => copyTextSafe(btn.dataset.copyGroundConf, 'Confirmation # copied'));
+        });
+        document.querySelectorAll('[data-ics-ground]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const g = (c.groundItems || []).find(x => x.id === btn.dataset.icsGround);
+            if (!g) return;
+            const ics = buildSingleGroundICS(c, g);
+            if (!ics) { showToast('Add a date before exporting to calendar'); return; }
+            downloadICSFile(ics, `${slugifyFilename(c.name)}-${slugifyFilename(g.label || g.type)}.ics`, 'Calendar invite downloaded');
+          });
         });
         const hideHotelBtn = document.getElementById('btn-hide-hotel');
         if (hideHotelBtn) hideHotelBtn.addEventListener('click', () => {
@@ -4557,6 +4726,7 @@
           copy.packingItems = copy.packingItems.map(p => Object.assign({}, p, { id: uid('p') }));
           copy.milestones = copy.milestones.map(ms => Object.assign({}, ms, { id: uid('ms') }));
           copy.itinerary = copy.itinerary.map(s => Object.assign({}, s, { id: uid('st') }));
+          copy.groundItems = Array.isArray(copy.groundItems) ? copy.groundItems.map(g => Object.assign({}, g, { id: uid('gnd') })) : [];
           copy.flights = Array.isArray(copy.flights) ? copy.flights.map(fl => Object.assign({}, fl, { id: uid('fl') })) : [];
           copy.hotels = Array.isArray(copy.hotels) ? copy.hotels.map(h => Object.assign({}, h, { id: uid('htl') })) : [];
           state.cruises.push(copy);
@@ -4670,6 +4840,13 @@
               ${ACCENT_KEYS.map(k => `<button type="button" class="swatch-btn ${pickedAccent === k ? 'selected' : ''}" data-accent="${k}"><span class="cruise-dot" style="background:${ACCENT_THEMES[k].light}"></span>${ACCENT_THEMES[k].name}</button>`).join('')}
             </div>
           </div>
+          <label class="export-opt-row" id="cm-ground-toggle-wrap" for="cm-include-ground" style="margin-bottom:10px;">
+            <input id="cm-include-ground" type="checkbox" ${data.includeGround ? 'checked' : ''}>
+            <span>
+              <strong style="display:flex;align-items:center;gap:6px;font-size:0.9rem;">${getGroundIconSvg(15)}<span>Adding ground transport or parking? (Show Ground &amp; Parking)</span></strong>
+              <span style="display:block;font-size:0.78rem;color:var(--text-muted);">Track parking garages, Ubers, shuttles, or rental cars on Home.</span>
+            </span>
+          </label>
           <label class="export-opt-row" id="cm-hotel-toggle-wrap" for="cm-include-hotel" style="margin-bottom:10px;${pickedType === 'land' ? 'display:none;' : ''}">
             <input id="cm-include-hotel" type="checkbox" ${data.includeHotel ? 'checked' : ''}>
             <span>
@@ -4694,6 +4871,7 @@
               <label class="hs-check" for="hs-savings"><input id="hs-savings" type="checkbox" ${hs.savings ? 'checked' : ''}><span>Budget Summary</span></label>
               <label class="hs-check" for="hs-flights"><input id="hs-flights" type="checkbox" ${hs.flights ? 'checked' : ''}><span>Flights Card</span></label>
               <label class="hs-check" id="hs-hotel-wrap" for="hs-hotel" style="${pickedType === 'land' ? 'display:none;' : ''}"><input id="hs-hotel" type="checkbox" ${hs.hotel ? 'checked' : ''}><span>Hotel Booking</span></label>
+              <label class="hs-check" for="hs-ground"><input id="hs-ground" type="checkbox" ${hs.ground ? 'checked' : ''}><span>Ground &amp; Parking</span></label>
               <label class="hs-check" for="hs-details"><input id="hs-details" type="checkbox" ${hs.details ? 'checked' : ''}><span>Details &amp; Stops</span></label>
               <label class="hs-check" id="hs-extras-wrap" for="hs-extras" style="${pickedType === 'land' ? 'display:none;' : ''}"><input id="hs-extras" type="checkbox" ${hs.extras ? 'checked' : ''}><span>Optional Extras</span></label>
             </div>
@@ -4772,6 +4950,7 @@
               },
               includeFlights: Boolean(document.getElementById('cm-include-flights').checked),
               includeHotel: pickedType === 'cruise' ? Boolean(document.getElementById('cm-include-hotel').checked) : false,
+              includeGround: Boolean(document.getElementById('cm-include-ground').checked),
               notes: document.getElementById('cm-notes').value.trim()
             });
           } else {
@@ -4803,6 +4982,8 @@
               flights: [],
               includeHotel: pickedType === 'cruise' ? Boolean(document.getElementById('cm-include-hotel').checked) : false,
               hotels: [],
+              includeGround: Boolean(document.getElementById('cm-include-ground').checked),
+              groundItems: [],
               notes: document.getElementById('cm-notes').value.trim(),
               milestones: buildDefaultMilestones(sailDate, finalPaymentDate, pickedType)
             }, state.cruises.length);
@@ -5229,6 +5410,85 @@
           c.itinerary.sort((a, b) => a.dayNum - b.dayNum);
           openPanels.ports = true;
           saveState(); closeModal(); renderHome(); showToast('Stop saved');
+        });
+      }
+
+      function openGroundModal(groundId, defaultType) {
+        const c = getActiveCruise();
+        const land = isLandTrip(c);
+        if (!Array.isArray(c.groundItems)) c.groundItems = [];
+        const existing = groundId ? c.groundItems.find(x => x.id === groundId) : null;
+        const g = existing || normalizeGroundItem({ type: defaultType || 'Parking / Garage', date: c.sailDate || '' });
+        openModal(`
+          <div class="modal-header">
+            <h3 class="modal-title" id="modal-title" style="display:flex;align-items:center;gap:7px;">${getGroundIconSvg(18)}<span>${existing ? 'Edit Ground &amp; Parking' : 'Add Ground &amp; Parking'}</span></h3>
+            <button class="icon-circle-btn" type="button" id="m-close-x" aria-label="Close">&times;</button>
+          </div>
+          <div class="field">
+            <label for="gnd-type">Type</label>
+            <select id="gnd-type">
+              ${GROUND_TYPES.map(t => `<option value="${escapeHtml(t)}" ${g.type === t ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-grid">
+            <div class="field"><label for="gnd-label">Label / Name</label><input id="gnd-label" type="text" value="${escapeHtml(g.label)}" placeholder="${land ? 'e.g. Airport Garage or Uber to Hotel' : 'e.g. Pier Garage or Hotel Shuttle'}"></div>
+            <div class="field"><label for="gnd-conf">Conf # / Spot #</label><input id="gnd-conf" type="text" value="${escapeHtml(g.confirmation)}" placeholder="e.g. P2-408 or ABC123"></div>
+          </div>
+          <div class="form-grid">
+            <div class="field"><label for="gnd-date">Date</label><input id="gnd-date" type="date" value="${escapeHtml(g.date)}"></div>
+            <div class="field"><label for="gnd-time">Time (optional)</label><input id="gnd-time" type="text" value="${escapeHtml(g.time)}" placeholder="e.g. 9:30 AM"></div>
+          </div>
+          <div class="form-grid">
+            <div class="field"><label for="gnd-end-date">End Date (optional, for parking)</label><input id="gnd-end-date" type="date" value="${escapeHtml(g.endDate)}"></div>
+            <div class="field"><label for="gnd-cost">Est. Cost Note (not added to Budget)</label><input id="gnd-cost" type="text" value="${escapeHtml(g.costNote)}" placeholder="e.g. $85 total or ~$35"></div>
+          </div>
+          <div class="field"><label for="gnd-loc">Location / Pickup &amp; Drop-off (optional)</label><input id="gnd-loc" type="text" value="${escapeHtml(g.location)}" placeholder="${land ? 'e.g. DFW Terminal B to Downtown' : 'e.g. Terminal Garage to Pier Entrance'}"></div>
+          <div class="field"><label for="gnd-notes">Notes (optional)</label><input id="gnd-notes" type="text" value="${escapeHtml(g.notes)}" placeholder="e.g. Level 3 near elevator, shuttle phone #"></div>
+          <p id="gnd-date-error" class="privacy-note" role="alert" style="display:none;color:var(--danger-text);border-color:var(--danger-soft);background:var(--danger-soft);margin:8px 0 0;"></p>
+          <div class="modal-footer">
+            ${existing ? `<button class="btn btn-danger-soft" type="button" id="m-del">Delete</button><span class="spacer"></span>` : ''}
+            <button class="btn btn-soft" type="button" id="m-cancel">Cancel</button>
+            <button class="btn btn-primary" type="button" id="m-save">Save Item</button>
+          </div>
+        `);
+        document.getElementById('m-close-x').addEventListener('click', closeModal);
+        document.getElementById('m-cancel').addEventListener('click', closeModal);
+        if (existing) {
+          document.getElementById('m-del').addEventListener('click', () => {
+            c.groundItems = c.groundItems.filter(x => x.id !== existing.id);
+            saveState(); closeModal(); renderHome(); showToast('Ground & Parking item removed');
+          });
+        }
+        document.getElementById('m-save').addEventListener('click', () => {
+          const startDate = document.getElementById('gnd-date').value;
+          const endDate = document.getElementById('gnd-end-date').value;
+          const errEl = document.getElementById('gnd-date-error');
+          if (startDate && endDate && endDate < startDate) {
+            if (errEl) {
+              errEl.textContent = 'End date cannot be earlier than start date.';
+              errEl.style.display = 'block';
+            }
+            const endInput = document.getElementById('gnd-end-date');
+            if (endInput) endInput.focus();
+            return;
+          }
+          if (errEl) errEl.style.display = 'none';
+          const payload = normalizeGroundItem({
+            id: existing ? existing.id : uid('gnd'),
+            type: document.getElementById('gnd-type').value,
+            label: document.getElementById('gnd-label').value.trim(),
+            confirmation: document.getElementById('gnd-conf').value.trim(),
+            date: startDate,
+            time: document.getElementById('gnd-time').value.trim(),
+            endDate,
+            costNote: document.getElementById('gnd-cost').value.trim(),
+            location: document.getElementById('gnd-loc').value.trim(),
+            notes: document.getElementById('gnd-notes').value.trim()
+          });
+          if (existing) Object.assign(existing, payload);
+          else c.groundItems.push(payload);
+          c.includeGround = true;
+          saveState(); closeModal(); renderHome(); showToast(existing ? 'Ground & Parking updated' : 'Ground & Parking saved');
         });
       }
 
