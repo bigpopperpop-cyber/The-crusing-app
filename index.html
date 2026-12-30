@@ -500,6 +500,17 @@
       gap: 8px;
       margin-top: 14px;
     }
+    .summary-4 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 14px;
+    }
+    @media (min-width: 520px) {
+      .summary-4 {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
     .summary-box {
       background: var(--surface-alt);
       border-radius: var(--radius-sm);
@@ -2938,8 +2949,15 @@
       }
 
       function computeMetrics(cruise, includeShared) {
-        const goal = cruise.budgetItems.reduce((s, b) => s + safeNum(b.target), 0);
-        const paid = cruise.budgetItems.reduce((s, b) => s + safeNum(b.paid), 0);
+        const roundCents = (n) => Math.round((Number.isFinite(n) ? n : 0) * 100) / 100;
+        const goal = roundCents(cruise.budgetItems.reduce((s, b) => s + Math.max(0, safeNum(b.target)), 0));
+        const budgetPaid = roundCents(cruise.budgetItems.reduce((s, b) => s + Math.max(0, safeNum(b.paid)), 0));
+        const paymentLogTotal = roundCents(
+          (Array.isArray(state.payments) ? state.payments : [])
+            .filter(p => p && p.cruiseId === cruise.id)
+            .reduce((s, p) => s + Math.max(0, safeNum(p.amount)), 0)
+        );
+        const paid = roundCents(budgetPaid + paymentLogTotal);
 
         const assignedGCs = state.giftCards.filter(g => g.cruiseId === cruise.id);
         const sharedGCs = state.giftCards.filter(g => !g.cruiseId || g.cruiseId === 'shared');
@@ -2951,12 +2969,14 @@
         const cashAssigned = assignedCash.reduce((s, ce) => s + safeNum(ce.amount), 0);
         const cashShared = sharedCash.reduce((s, ce) => s + safeNum(ce.amount), 0);
 
-        const gcAvailable = includeShared ? (gcAssigned + gcShared) : gcAssigned;
-        const cashAvailable = includeShared ? (cashAssigned + cashShared) : cashAssigned;
-        const availablePool = gcAvailable + cashAvailable;
-        const saved = paid + availablePool;
-        const stillNeeded = Math.max(0, goal - saved);
-        const pct = goal > 0 ? Math.min(100, Math.round((saved / goal) * 100)) : 0;
+        const gcAvailable = roundCents(includeShared ? (gcAssigned + gcShared) : gcAssigned);
+        const cashAvailable = roundCents(includeShared ? (cashAssigned + cashShared) : cashAssigned);
+        const availablePool = roundCents(gcAvailable + cashAvailable);
+        const saved = availablePool;
+        const covered = roundCents(paid + saved);
+        const balanceOwed = roundCents(Math.max(0, goal - covered));
+        const stillNeeded = balanceOwed;
+        const pct = goal > 0 ? Math.min(100, Math.round((covered / goal) * 100)) : 0;
 
         const targetDateStr = cruise.finalPaymentDate || cruise.sailDate;
         const todayStr = getLocalISODate();
@@ -2974,8 +2994,8 @@
         const msDone = cruise.milestones.filter(m => m.done).length;
 
         return {
-          goal, paid, gcAssigned, gcShared, cashAssigned, cashShared,
-          availablePool, saved, stillNeeded, pct, targetDateStr, daysLeft, perMonth,
+          goal, paid, budgetPaid, paymentLogTotal, gcAssigned, gcShared, cashAssigned, cashShared,
+          availablePool, saved, covered, balanceOwed, stillNeeded, pct, targetDateStr, daysLeft, perMonth,
           totalGCSavings, packTotal, packDone, msTotal, msDone
         };
       }
@@ -2985,7 +3005,7 @@
         if (status === 'canceled') return 'This trip is marked <strong>Canceled</strong>. Any shared pool funds are safe for another trip.';
         if (status === 'completed') return 'Welcome home! This trip is saved in your <strong>Past</strong> trips.';
         if (m.goal <= 0) return 'Add your first budget item on the <strong>Budget</strong> tab to see your monthly savings pace.';
-        if (m.stillNeeded <= 0) return `You're all set! You have enough saved to cover your <strong>${formatMoneyShort(m.goal)}</strong> goal.`;
+        if (m.balanceOwed <= 0) return `Fully covered! Paid and saved cover your <strong>${formatMoneyShort(m.goal)}</strong> goal.`;
         if (m.targetDateStr && m.daysLeft > 0) {
           return `Save <strong>${formatMoneyShort(m.perMonth)}/month</strong> to finish before <strong>${escapeHtml(formatDisplayDate(m.targetDateStr))}</strong>.`;
         }
@@ -3250,18 +3270,22 @@
             <div class="progress-track" role="progressbar" aria-valuenow="${m.pct}" aria-valuemin="0" aria-valuemax="100">
               <div class="progress-fill ${m.pct >= 100 ? 'success' : ''}" style="width:${m.pct}%"></div>
             </div>
-            <div class="summary-3">
+            <div class="summary-4">
               <div class="summary-box">
                 <div class="summary-label">Goal</div>
                 <div class="summary-val">${formatMoneyShort(m.goal)}</div>
+              </div>
+              <div class="summary-box">
+                <div class="summary-label">Paid</div>
+                <div class="summary-val is-accent">${formatMoneyShort(m.paid)}</div>
               </div>
               <div class="summary-box">
                 <div class="summary-label">Saved</div>
                 <div class="summary-val is-success">${formatMoneyShort(m.saved)}</div>
               </div>
               <div class="summary-box">
-                <div class="summary-label">Still Needed</div>
-                <div class="summary-val ${m.stillNeeded > 0 ? 'is-coral' : 'is-success'}">${formatMoneyShort(m.stillNeeded)}</div>
+                <div class="summary-label">Balance Owed</div>
+                <div class="summary-val ${m.balanceOwed > 0 ? 'is-coral' : 'is-success'}">${formatMoneyShort(m.balanceOwed)}</div>
               </div>
             </div>
             <div class="pace-line">${getPaceLine(c, m)}</div>
@@ -3764,18 +3788,22 @@
               <button class="seg-btn ${includeSharedInBudget ? '' : 'active'}" type="button" id="seg-cruise-only">${isLandTrip(c) ? 'This Trip Only' : 'This Cruise Only'}</button>
               <button class="seg-btn ${includeSharedInBudget ? 'active' : ''}" type="button" id="seg-include-shared">Include Shared Pool</button>
             </div>
-            <div class="summary-3">
+            <div class="summary-4">
               <div class="summary-box">
                 <div class="summary-label">Goal</div>
                 <div class="summary-val">${formatMoneyShort(m.goal)}</div>
+              </div>
+              <div class="summary-box">
+                <div class="summary-label">Paid</div>
+                <div class="summary-val is-accent">${formatMoneyShort(m.paid)}</div>
               </div>
               <div class="summary-box">
                 <div class="summary-label">Saved</div>
                 <div class="summary-val is-success">${formatMoneyShort(m.saved)}</div>
               </div>
               <div class="summary-box">
-                <div class="summary-label">Still Needed</div>
-                <div class="summary-val ${m.stillNeeded > 0 ? 'is-coral' : 'is-success'}">${formatMoneyShort(m.stillNeeded)}</div>
+                <div class="summary-label">Balance Owed</div>
+                <div class="summary-val ${m.balanceOwed > 0 ? 'is-coral' : 'is-success'}">${formatMoneyShort(m.balanceOwed)}</div>
               </div>
             </div>
             <div class="pace-line">${getPaceLine(c, m)}</div>
@@ -5011,6 +5039,7 @@
             </select>
           </div>
           <div class="field"><label for="py-notes">Notes</label><input id="py-notes" type="text" placeholder="e.g. Monthly payment"></div>
+          <p class="privacy-note" style="margin:6px 0 0;">If you paid using a saved gift card, reduce or remove that card so it isn't counted in both Paid and Saved.</p>
           <div class="modal-footer">
             <button class="btn btn-soft" type="button" id="m-cancel">Cancel</button>
             <button class="btn btn-primary" type="button" id="m-save">Save Payment</button>
@@ -5030,7 +5059,7 @@
             notes: document.getElementById('py-notes').value.trim()
           });
           openPanels.payments = true;
-          saveState(); closeModal(); renderBudget(); showToast('Payment logged');
+          saveState(); closeModal(); renderBudget(); renderHome(); showToast('Payment logged');
         });
       }
 
