@@ -1268,13 +1268,112 @@
 
     /* Print Styles */
     @media print {
-      .app-header, .desktop-tabs, .mobile-nav, .hero-actions, .demo-banner, .btn, .inline-add, .modal-backdrop, .toast-wrap {
+      :root, html, html[data-theme="dark"], body {
+        --bg: #FFFFFF !important;
+        --surface: #FFFFFF !important;
+        --surface-alt: #F4F6F8 !important;
+        --surface-hover: #FFFFFF !important;
+        --text: #111827 !important;
+        --text-secondary: #334155 !important;
+        --text-muted: #475569 !important;
+        --border: #CBD5E1 !important;
+        --accent: #0F5C7A !important;
+        background: #FFFFFF !important;
+        color: #111827 !important;
+        height: auto !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+        position: static !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      .app-header,
+      .desktop-tabs,
+      .mobile-nav,
+      .hero-actions,
+      .demo-banner,
+      #backup-nudge-banner,
+      .btn,
+      .inline-add,
+      .modal-backdrop,
+      .toast-wrap,
+      .icon-circle-btn,
+      .seg-toggle,
+      .stop-reorder,
+      .filter-row,
+      .extras-toggle-row,
+      #card-extras,
+      #view-trips,
+      .nav-backup-alert,
+      .bell-alert-btn {
         display: none !important;
       }
-      body { background: #FFFFFF !important; color: #000000 !important; padding: 0 !important; }
-      .view { display: block !important; }
-      .card, .disclosure { box-shadow: none !important; border: 1px solid #CCCCCC !important; break-inside: avoid; }
-      .disclosure-body { display: block !important; }
+      .app-main {
+        max-width: none !important;
+        width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: visible !important;
+        position: static !important;
+        height: auto !important;
+      }
+      .view {
+        display: block !important;
+        position: static !important;
+        overflow: visible !important;
+        height: auto !important;
+        margin: 0 0 12px !important;
+      }
+      .hero-card {
+        background: #FFFFFF !important;
+        color: #111827 !important;
+        border: 1.5px solid #94A3B8 !important;
+        box-shadow: none !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+        margin-bottom: 12px !important;
+      }
+      .hero-card *,
+      .hero-title,
+      .hero-meta,
+      .hero-countdown,
+      .badge-hero {
+        color: #111827 !important;
+        background: transparent !important;
+        text-shadow: none !important;
+      }
+      .badge-hero {
+        border: 1px solid #94A3B8 !important;
+      }
+      .card, .disclosure, .item-row, .summary-box {
+        background: #FFFFFF !important;
+        color: #111827 !important;
+        box-shadow: none !important;
+        border: 1px solid #CBD5E1 !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      .summary-box {
+        background: #F8FAFC !important;
+      }
+      .summary-4 {
+        grid-template-columns: repeat(4, 1fr) !important;
+      }
+      .disclosure-body {
+        display: block !important;
+        overflow: visible !important;
+      }
+      .pace-line, .privacy-note, .badge {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .progress-track {
+        border: 1px solid #94A3B8 !important;
+      }
+      a {
+        color: #111827 !important;
+        text-decoration: none !important;
+      }
     }
     @keyframes backupAlertPulse {
       0%, 100% { color: #dc2626; }
@@ -3511,6 +3610,22 @@
         applyTheme(saved);
       }
 
+      function safePrintTrip() {
+        try {
+          const backdrop = document.getElementById('modal-backdrop');
+          if (backdrop && backdrop.classList.contains('open')) closeModal();
+        } catch (_) {}
+        try {
+          if (typeof window.print === 'function') {
+            window.print();
+          } else {
+            showToast('Open Trip Organizer - index.html in Safari or Chrome to print.');
+          }
+        } catch (e) {
+          showToast('Printing is blocked in this preview. Open Trip Organizer - index.html in Safari or Chrome to print.');
+        }
+      }
+
       function showToast(msg) {
         const wrap = document.getElementById('toast-wrap');
         if (!wrap) return;
@@ -3732,6 +3847,9 @@
                 </p>
               </div>
               <div class="hero-actions">
+                <button class="hero-btn hero-btn-icon" type="button" id="home-btn-print" aria-label="Print trip summary" title="Print trip summary">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                </button>
                 <button class="hero-btn" type="button" id="home-btn-edit">Edit</button>
                 <button class="hero-btn hero-btn-icon" type="button" id="home-btn-more" aria-label="More trip actions">&bull;&bull;&bull;</button>
               </div>
@@ -4150,6 +4268,8 @@
           ` : ''}
         `;
 
+        const printTripBtn = document.getElementById('home-btn-print');
+        if (printTripBtn) printTripBtn.addEventListener('click', safePrintTrip);
         document.getElementById('home-btn-edit').addEventListener('click', () => openCruiseModal(c.id));
         document.getElementById('home-btn-more').addEventListener('click', () => openCruiseMoreSheet(c.id));
         const goBudgetBtn = document.getElementById('home-go-budget');
@@ -5068,7 +5188,7 @@
           document.getElementById('import-file-input').click();
         });
         document.getElementById('btn-export-csv').addEventListener('click', exportCsv);
-        document.getElementById('btn-print-summary').addEventListener('click', () => window.print());
+        document.getElementById('btn-print-summary').addEventListener('click', safePrintTrip);
         document.getElementById('btn-trips-theme').addEventListener('click', toggleTheme);
         document.getElementById('btn-reset-demo').addEventListener('click', () => {
           openConfirmModal(
