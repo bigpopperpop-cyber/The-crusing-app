@@ -1276,6 +1276,87 @@
       .card, .disclosure { box-shadow: none !important; border: 1px solid #CCCCCC !important; break-inside: avoid; }
       .disclosure-body { display: block !important; }
     }
+    @keyframes backupAlertPulse {
+      0%, 100% { color: #dc2626; }
+      50% { color: #ff6b6b; text-shadow: 0 0 8px rgba(220, 38, 38, 0.45); }
+    }
+    @keyframes backupDotPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.8); }
+    }
+    [data-tab="trips"].nav-backup-alert {
+      position: relative;
+      color: #dc2626 !important;
+      animation: backupAlertPulse 1.3s ease-in-out infinite;
+    }
+    [data-tab="trips"].nav-backup-alert svg {
+      stroke: #dc2626 !important;
+      filter: drop-shadow(0 0 4px rgba(220, 38, 38, 0.55));
+    }
+    [data-tab="trips"].nav-backup-alert::after {
+      content: "";
+      position: absolute;
+      top: 6px;
+      right: 10px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #dc2626;
+      animation: backupDotPulse 1.3s ease-in-out infinite;
+    }
+    .d-tab[data-tab="trips"].nav-backup-alert::after {
+      top: 8px;
+      right: 6px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      [data-tab="trips"].nav-backup-alert,
+      [data-tab="trips"].nav-backup-alert::after {
+        animation: none !important;
+      }
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .bell-alert-btn {
+      position: relative;
+      min-width: 44px;
+      min-height: 44px;
+    }
+    @keyframes bellAlertPulse {
+      0%, 100% { color: #dc2626; border-color: rgba(220, 38, 38, 0.55); box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.3); }
+      50% { color: #ef4444; border-color: #dc2626; box-shadow: 0 0 10px 1px rgba(220, 38, 38, 0.45); }
+    }
+    .bell-alert-btn.is-alert {
+      color: #dc2626 !important;
+      animation: bellAlertPulse 1.35s ease-in-out infinite;
+    }
+    .bell-alert-btn.is-alert svg {
+      stroke: #dc2626 !important;
+    }
+    .bell-badge {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      min-width: 17px;
+      height: 17px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: #dc2626;
+      color: #ffffff;
+      font-size: 0.65rem;
+      font-weight: 800;
+      line-height: 17px;
+      text-align: center;
+      pointer-events: none;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .bell-alert-btn.is-alert {
+        animation: none !important;
+      }
+    }
   </style>
 </head>
 <body>
@@ -1301,10 +1382,16 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
       </button>
 
-      <button class="icon-circle-btn" id="btn-theme-toggle" type="button" aria-label="Toggle light or dark mode" title="Toggle theme">
+      <div class="header-actions">
+        <button class="icon-circle-btn bell-alert-btn" id="btn-deadlines-bell" type="button" aria-label="Deadline reminders" title="Upcoming deadlines">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+          <span class="bell-badge" id="bell-badge" style="display:none;">0</span>
+        </button>
+        <button class="icon-circle-btn" id="btn-theme-toggle" type="button" aria-label="Toggle light or dark mode" title="Toggle theme">
         <svg id="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
         <svg id="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="display:none"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
       </button>
+      </div>
     </div>
 
     <nav class="desktop-tabs" aria-label="Main navigation">
@@ -1443,6 +1530,8 @@
           flights: true,
           hotel: true,
           ground: true,
+          finalPayment: true,
+          clientCard: true,
           details: true,
           extras: true
         };
@@ -1457,6 +1546,8 @@
           flights: typeof raw.flights === 'boolean' ? raw.flights : base.flights,
           hotel: typeof raw.hotel === 'boolean' ? raw.hotel : base.hotel,
           ground: typeof raw.ground === 'boolean' ? raw.ground : base.ground,
+          finalPayment: typeof raw.finalPayment === 'boolean' ? raw.finalPayment : base.finalPayment,
+          clientCard: typeof raw.clientCard === 'boolean' ? raw.clientCard : base.clientCard,
           details: typeof raw.details === 'boolean' ? raw.details : base.details,
           extras: typeof raw.extras === 'boolean' ? raw.extras : base.extras
         };
@@ -1868,6 +1959,11 @@
             hotels: (inc.itinerary && c.tripType !== 'land' && Array.isArray(c.hotels)) ? c.hotels.map(h => Object.assign({}, h)) : [],
             includeGround: Boolean(inc.itinerary && c.includeGround),
             groundItems: (inc.itinerary && Array.isArray(c.groundItems)) ? c.groundItems.map(g => Object.assign({}, g)) : [],
+            includeFinalPayment: Boolean(c.includeFinalPayment),
+            finalPaymentDate: c.includeFinalPayment ? String(c.finalPaymentDate || '') : '',
+            finalPaymentNote: c.includeFinalPayment ? String(c.finalPaymentNote || '') : '',
+            includeClientCard: Boolean(c.includeClientCard),
+            clientCard: c.includeClientCard ? normalizeClientCard(c.clientCard) : defaultClientCard(),
             itinerary: inc.itinerary ? (c.itinerary || []).map(st => Object.assign({}, st)) : [],
             budgetItems: inc.budget ? (c.budgetItems || []).map(b => Object.assign({}, b)) : [],
             packingItems: inc.checklist ? (c.packingItems || []).map(p => Object.assign({}, p)) : [],
@@ -2002,6 +2098,10 @@
           clearLocationHash();
           closeModal();
           switchTab('home');
+        updateBackupNavAlert();
+        updateDeadlineBell();
+        const bellBtn = document.getElementById('btn-deadlines-bell');
+        if (bellBtn) bellBtn.addEventListener('click', openDeadlinesModal);
           showToast(`Added ${added.length} shared ${added.length === 1 ? 'trip' : 'trips'}!`);
         });
       }
@@ -2135,6 +2235,289 @@
         const blob = new Blob([icsText], { type: 'text/calendar;charset=utf-8' });
         downloadBlob(blob, filename);
         if (toastLabel) showToast(toastLabel);
+      }
+
+      function getFinalPaymentIconSvg(size) {
+        const px = Number(size) || 16;
+        return `<svg class="trip-type-icon final-payment-icon" width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="3"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><path d="m9 16 2 2 4-4"></path></svg>`;
+      }
+
+      function getClientCardIconSvg(size) {
+        const px = Number(size) || 16;
+        return `<svg class="trip-type-icon client-card-icon" width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"></rect><circle cx="9" cy="11" r="2.2"></circle><path d="M5.5 16.5c.8-1.6 2-2.3 3.5-2.3s2.7.7 3.5 2.3"></path><line x1="14.5" y1="10" x2="18.5" y2="10"></line><line x1="14.5" y1="14" x2="18.5" y2="14"></line></svg>`;
+      }
+
+      function defaultClientCard() {
+        return {
+          agentName: '',
+          phone: '',
+          email: '',
+          emergencyContact: '',
+          clientNote: ''
+        };
+      }
+
+      function normalizeClientCard(raw) {
+        const base = defaultClientCard();
+        if (!raw || typeof raw !== 'object') return base;
+        return {
+          agentName: String(raw.agentName || ''),
+          phone: String(raw.phone || ''),
+          email: String(raw.email || ''),
+          emergencyContact: String(raw.emergencyContact || ''),
+          clientNote: String(raw.clientNote || '')
+        };
+      }
+
+      function buildSingleFinalPaymentICS(trip) {
+        if (!trip || !trip.finalPaymentDate) return '';
+        const desc = [
+          `Trip: ${trip.name || 'Trip'}`,
+          'Final Payment Due deadline.',
+          trip.finalPaymentNote ? `Note: ${trip.finalPaymentNote}` : ''
+        ].filter(Boolean).join('\n');
+        const ev = buildICSEvent({
+          uid: `final-payment-${trip.id}-${trip.finalPaymentDate}`,
+          summary: `${trip.name || 'Trip'} - Final Payment Due`,
+          startDate: trip.finalPaymentDate,
+          endDate: trip.finalPaymentDate,
+          location: '',
+          description: desc,
+          alarm: '-P7D'
+        });
+        return wrapICSCalendar([ev], `${trip.name || 'Trip'} Final Payment Due`);
+      }
+
+      function shouldShowBackupNudge() {
+        if (!state || !Array.isArray(state.cruises) || state.cruises.length === 0) return false;
+        const today = getLocalISODate();
+        const snoozed = String(state.backupNudgeSnoozedUntil || '').slice(0, 10);
+        if (snoozed && today < snoozed) return false;
+        const last = String(state.lastBackupAt || '').slice(0, 10);
+        if (!last) return true;
+        const elapsed = daysBetweenLocal(last, today);
+        return elapsed >= 30;
+      }
+
+      function getDeadlineItems() {
+        const today = getLocalISODate();
+        const items = [];
+        const trips = (state && Array.isArray(state.cruises)) ? state.cruises : [];
+        trips.forEach(c => {
+          if (!c || c.archived || getCruiseStatus(c) === 'canceled') return;
+          const land = isLandTrip(c);
+          const tripLabel = c.name || (land ? 'Trip' : 'Cruise');
+
+          const pushItem = (kind, refId, category, title, dateStr, urgentWindow, keepPast) => {
+            if (!dateStr) return;
+            const days = daysBetweenLocal(today, dateStr);
+            if (!keepPast && days < -1) return;
+            if (days > 60) return;
+            items.push({
+              tripId: c.id,
+              tripName: tripLabel,
+              kind,
+              refId,
+              category,
+              title,
+              dateStr,
+              days,
+              isUrgent: days <= urgentWindow
+            });
+          };
+
+          if (c.includeFinalPayment && c.finalPaymentDate) {
+            pushItem('finalPayment', c.id, 'Final Payment Due', c.finalPaymentNote || 'Final payment deadline', c.finalPaymentDate, 14, true);
+          }
+          if (c.sailDate) {
+            pushItem('tripStart', c.id, land ? 'Trip Start' : 'Embarkation', tripLabel, c.sailDate, 7, false);
+          }
+          if (!land && c.includeHotel && Array.isArray(c.hotels)) {
+            c.hotels.forEach(h => {
+              if (h && h.checkInDate) {
+                pushItem('hotel', h.id, 'Hotel Check-In', h.name || h.label || 'Hotel stay', h.checkInDate, 7, false);
+              }
+            });
+          }
+          if (c.includeFlights && Array.isArray(c.flights)) {
+            c.flights.forEach(fl => {
+              const fDate = fl ? (fl.depDate || fl.departDate || '') : '';
+              if (fDate) {
+                const flLabel = [fl.airline, fl.flightNumber].filter(Boolean).join(' ') || fl.label || 'Flight';
+                pushItem('flight', fl.id, 'Flight Departure', flLabel, fDate, 7, false);
+              }
+            });
+          }
+          if (c.includeGround && Array.isArray(c.groundItems)) {
+            c.groundItems.forEach(g => {
+              if (g && g.date) {
+                pushItem('ground', g.id, g.type || 'Ground & Parking', g.label || g.type || 'Ground & Parking', g.date, 7, false);
+              }
+            });
+          }
+        });
+
+        items.sort((a, b) => a.days - b.days || a.tripName.localeCompare(b.tripName));
+        const urgent = items.filter(x => x.isUrgent);
+        const upcoming = items.filter(x => !x.isUrgent);
+        return { all: items, urgent, upcoming };
+      }
+
+      function formatDeadlineChip(days) {
+        if (days < 0) {
+          const past = Math.abs(days);
+          return { text: `Past due${past === 1 ? ' (1 day)' : ` (${past} days)`}`, cls: 'badge-looking' };
+        }
+        if (days === 0) return { text: 'Due today', cls: 'badge-looking' };
+        if (days === 1) return { text: 'In 1 day', cls: 'badge-looking' };
+        return { text: `In ${days} days`, cls: days <= 7 ? 'badge-looking' : 'badge-pool' };
+      }
+
+      function updateDeadlineBell() {
+        const btn = document.getElementById('btn-deadlines-bell');
+        const badge = document.getElementById('bell-badge');
+        if (!btn) return;
+        const { urgent } = getDeadlineItems();
+        const count = urgent.length;
+        btn.classList.toggle('is-alert', count > 0);
+        if (badge) {
+          if (count > 0) {
+            badge.textContent = count > 9 ? '9+' : String(count);
+            badge.style.display = 'inline-block';
+          } else {
+            badge.textContent = '0';
+            badge.style.display = 'none';
+          }
+        }
+        btn.setAttribute('aria-label', count > 0
+          ? `Deadline reminders (${count} urgent)`
+          : 'Deadline reminders (no urgent deadlines)');
+      }
+
+      function openDeadlinesModal() {
+        const { urgent, upcoming } = getDeadlineItems();
+        const renderRow = (item) => {
+          const chip = formatDeadlineChip(item.days);
+          return `
+            <div class="item-row" style="align-items:flex-start;flex-direction:column;gap:8px;">
+              <div style="width:100%;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+                <div style="min-width:0;flex:1 1 180px;">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:2px;">
+                    <span class="badge ${chip.cls}" style="font-size:0.7rem;">${escapeHtml(chip.text)}</span>
+                    <span class="badge badge-pool" style="font-size:0.7rem;">${escapeHtml(item.category)}</span>
+                  </div>
+                  <div class="item-title">${escapeHtml(item.tripName)}</div>
+                  <div class="item-meta">${escapeHtml(formatDisplayDate(item.dateStr))}${item.title && item.title !== item.tripName ? ' · ' + escapeHtml(item.title) : ''}</div>
+                </div>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;width:100%;">
+                <button class="btn btn-sm btn-primary" type="button" data-dl-open="${escapeHtml(item.tripId)}">Open Trip</button>
+                <button class="btn btn-sm btn-soft" type="button" data-dl-ics="${escapeHtml(item.kind)}" data-dl-trip="${escapeHtml(item.tripId)}" data-dl-ref="${escapeHtml(item.refId)}">+ Calendar</button>
+              </div>
+            </div>
+          `;
+        };
+
+        openModal(`
+          <div class="modal-header">
+            <h3 class="modal-title" id="modal-title" style="display:flex;align-items:center;gap:8px;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+              <span>Deadline Reminders</span>
+            </h3>
+            <button class="icon-circle-btn" type="button" id="m-close-x" aria-label="Close">&times;</button>
+          </div>
+          ${urgent.length ? `
+            <div style="font-weight:700;font-size:0.84rem;color:#dc2626;margin-bottom:8px;">Urgent &amp; Coming Up Soon (${urgent.length})</div>
+            <div class="item-list" style="margin-bottom:14px;">${urgent.map(renderRow).join('')}</div>
+          ` : `
+            <div class="empty-state" style="margin-bottom:14px;">All clear — no urgent deadlines right now.</div>
+          `}
+          ${upcoming.length ? `
+            <div style="font-weight:700;font-size:0.84rem;color:var(--text-secondary);margin-bottom:8px;">Next 60 Days (${upcoming.length})</div>
+            <div class="item-list" style="margin-bottom:10px;">${upcoming.map(renderRow).join('')}</div>
+          ` : ''}
+          <div class="modal-footer">
+            <button class="btn btn-soft" type="button" id="m-cancel">Close</button>
+          </div>
+        `);
+
+        document.getElementById('m-close-x').addEventListener('click', closeModal);
+        document.getElementById('m-cancel').addEventListener('click', closeModal);
+        document.querySelectorAll('[data-dl-open]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const tid = btn.dataset.dlOpen;
+            if (state.cruises.some(x => x.id === tid)) {
+              state.activeCruiseId = tid;
+              saveState();
+              closeModal();
+              switchTab('home');
+              renderHome();
+            }
+          });
+        });
+        document.querySelectorAll('[data-dl-ics]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const tid = btn.dataset.dlTrip;
+            const kind = btn.dataset.dlIcs;
+            const refId = btn.dataset.dlRef;
+            const trip = state.cruises.find(x => x.id === tid);
+            if (!trip) return;
+            let ics = '';
+            let fname = `${slugifyFilename(trip.name)}-reminder.ics`;
+            if (kind === 'finalPayment') {
+              ics = buildSingleFinalPaymentICS(trip);
+              fname = `${slugifyFilename(trip.name)}-final-payment-due.ics`;
+            } else if (kind === 'hotel') {
+              const h = (trip.hotels || []).find(x => x.id === refId);
+              if (h) { ics = buildSingleHotelICS(trip, h); fname = `${slugifyFilename(trip.name)}-hotel.ics`; }
+            } else if (kind === 'flight') {
+              const fl = (trip.flights || []).find(x => x.id === refId);
+              if (fl) { ics = buildSingleFlightICS(trip, fl); fname = `${slugifyFilename(trip.name)}-flight.ics`; }
+            } else if (kind === 'ground') {
+              const g = (trip.groundItems || []).find(x => x.id === refId);
+              if (g) { ics = buildSingleGroundICS(trip, g); fname = `${slugifyFilename(trip.name)}-ground.ics`; }
+            } else if (kind === 'tripStart') {
+              const ev = buildICSEvent({
+                uid: `start-${trip.id}-${trip.sailDate}`,
+                summary: `${trip.name} - ${isLandTrip(trip) ? 'Trip Start' : 'Embarkation'}`,
+                startDate: trip.sailDate,
+                endDate: trip.sailDate,
+                location: trip.departurePort || trip.ship || '',
+                description: trip.notes || '',
+                alarm: '-P1D'
+              });
+              ics = wrapICSCalendar([ev], trip.name);
+              fname = `${slugifyFilename(trip.name)}-start.ics`;
+            }
+            if (!ics) { showToast('Add a date before exporting to calendar'); return; }
+            downloadICSFile(ics, fname, 'Calendar reminder downloaded');
+          });
+        });
+      }
+
+      function updateBackupNavAlert() {
+        const active = shouldShowBackupNudge();
+        document.querySelectorAll('[data-tab="trips"]').forEach(btn => {
+          btn.classList.toggle('nav-backup-alert', active);
+          if (active) btn.setAttribute('aria-label', 'Trips & Share (backup recommended)');
+          else btn.removeAttribute('aria-label');
+        });
+      }
+
+      function markBackupCompleted() {
+        state.lastBackupAt = getLocalISODate();
+        state.backupNudgeSnoozedUntil = '';
+        saveState();
+        updateBackupNavAlert();
+      }
+
+      function getFinalPaymentStatus(dateStr) {
+        if (!dateStr) return { text: 'No due date set', badgeClass: 'badge-pool', days: null };
+        const diff = daysBetweenLocal(getLocalISODate(), dateStr);
+        if (diff === 0) return { text: 'Due today', badgeClass: 'badge-looking', days: 0 };
+        if (diff > 0) return { text: `${diff} ${diff === 1 ? 'day' : 'days'} remaining`, badgeClass: 'badge-savings', days: diff };
+        const past = Math.abs(diff);
+        return { text: `Past due by ${past} ${past === 1 ? 'day' : 'days'}`, badgeClass: 'badge-looking', days: diff };
       }
 
       const GROUND_TYPES = [
@@ -2602,6 +2985,8 @@
           version: 'simplified-1',
           activeCruiseId: c1Id,
           extrasPrefs: defaultExtrasPrefs(),
+          lastBackupAt: '',
+          backupNudgeSnoozedUntil: '',
           cruises: [
             {
               id: c1Id,
@@ -2844,6 +3229,10 @@
           hotels: Array.isArray(obj.hotels) ? obj.hotels.map((h, i) => normalizeHotel(h, i)) : [],
           includeGround: Boolean(obj.includeGround),
           groundItems: Array.isArray(obj.groundItems) ? obj.groundItems.map((g, i) => normalizeGroundItem(g, i)) : [],
+          includeFinalPayment: Boolean(obj.includeFinalPayment),
+          finalPaymentNote: String(obj.finalPaymentNote || ''),
+          includeClientCard: Boolean(obj.includeClientCard),
+          clientCard: normalizeClientCard(obj.clientCard),
           drinkCalc: Object.assign(defaultDrinkCalc(), obj.drinkCalc && typeof obj.drinkCalc === 'object' ? obj.drinkCalc : {})
         };
       }
@@ -2899,6 +3288,8 @@
             version: 'simplified-1',
             activeCruiseId: cid,
             extrasPrefs: normalizeExtrasPrefs(data.extrasPrefs),
+          lastBackupAt: String(data.lastBackupAt || ''),
+          backupNudgeSnoozedUntil: String(data.backupNudgeSnoozedUntil || ''),
             cruises: [legacyCruise],
             giftCards: gc,
             cashEntries: cash,
@@ -2935,6 +3326,8 @@
           version: 'simplified-1',
           activeCruiseId: activeId,
           extrasPrefs: normalizeExtrasPrefs(data.extrasPrefs),
+          lastBackupAt: String(data.lastBackupAt || ''),
+          backupNudgeSnoozedUntil: String(data.backupNudgeSnoozedUntil || ''),
           cruises,
           giftCards,
           cashEntries,
@@ -3024,6 +3417,7 @@
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         } catch (e) { /* ignore quota/private-browsing errors */ }
+        if (typeof updateDeadlineBell === 'function') updateDeadlineBell();
       }
 
       function getActiveCruise() {
@@ -3199,7 +3593,7 @@
         `);
         const hsAllBtn = document.getElementById('cm-hs-select-all');
         if (hsAllBtn) hsAllBtn.addEventListener('click', () => {
-          ['hs-countdown', 'hs-savings', 'hs-flights', 'hs-hotel', 'hs-ground', 'hs-details', 'hs-extras'].forEach(id => {
+          ['hs-countdown', 'hs-savings', 'hs-flights', 'hs-hotel', 'hs-ground', 'hs-final-payment', 'hs-client-card', 'hs-details', 'hs-extras'].forEach(id => {
             const box = document.getElementById(id);
             if (box) box.checked = true;
           });
@@ -3259,9 +3653,12 @@
         const showFlights = Boolean(c.includeFlights && hs.flights);
         const showHotel = Boolean(!land && c.includeHotel && hs.hotel);
         const showGround = Boolean(c.includeGround && hs.ground);
+        const showFinalPayment = Boolean(c.includeFinalPayment && hs.finalPayment);
+        const showClientCard = Boolean(c.includeClientCard && hs.clientCard);
+        updateBackupNavAlert();
         const showDetails = hs.details;
         const showExtras = Boolean(!land && hs.extras);
-        const anyBodyCard = showSavings || showFlights || showHotel || showGround || showDetails || showExtras;
+        const anyBodyCard = showSavings || showFlights || showHotel || showGround || showFinalPayment || showClientCard || showDetails || showExtras;
         const m = computeMetrics(c, includeSharedInBudget);
         const status = getCruiseStatus(c);
         const stMeta = getStatusMeta(status);
@@ -3522,6 +3919,61 @@
             </div>
           </div>` : ''}
 
+          ${showFinalPayment ? (() => {
+            const fpStatus = getFinalPaymentStatus(c.finalPaymentDate);
+            return `
+          <div class="card" id="card-final-payment">
+            <div class="section-head" style="margin-bottom:10px;">
+              <div>
+                <h2 class="section-title" style="display:flex;align-items:center;gap:7px;">${getFinalPaymentIconSvg(18)}<span>Final Payment Due</span></h2>
+                <p class="section-sub">${c.finalPaymentDate ? escapeHtml(formatDisplayDate(c.finalPaymentDate)) : 'Add a due date to start the countdown'}</p>
+              </div>
+              <button class="btn btn-sm btn-soft" type="button" id="btn-hide-final-payment">Hide</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+              <span class="badge ${fpStatus.badgeClass}" style="font-size:0.8rem;padding:5px 10px;">${escapeHtml(fpStatus.text)}</span>
+              ${c.finalPaymentNote ? `<span style="font-size:0.86rem;color:var(--text-secondary);">${escapeHtml(c.finalPaymentNote)}</span>` : ''}
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              ${c.finalPaymentDate ? `<button class="btn btn-sm btn-soft" type="button" id="btn-ics-final-payment">+ Calendar</button>` : ''}
+              <button class="btn btn-sm btn-soft" type="button" id="btn-edit-final-payment">${c.finalPaymentDate ? 'Edit Due Date' : '+ Set Due Date'}</button>
+            </div>
+          </div>`;
+          })() : ''}
+
+          ${showClientCard ? (() => {
+            const cc = normalizeClientCard(c.clientCard);
+            const hasAny = cc.agentName || cc.phone || cc.email || cc.emergencyContact || cc.clientNote;
+            const telHref = cc.phone ? `tel:${cc.phone.replace(/[^0-9+]/g, '')}` : '';
+            const mailHref = cc.email ? `mailto:${encodeURIComponent(cc.email)}` : '';
+            return `
+          <div class="card" id="card-client-card">
+            <div class="section-head" style="margin-bottom:10px;">
+              <div>
+                <h2 class="section-title" style="display:flex;align-items:center;gap:7px;">${getClientCardIconSvg(18)}<span>Travel Agent / Support</span></h2>
+                <p class="section-sub">${cc.agentName ? escapeHtml(cc.agentName) : 'Agency &amp; emergency contact'}</p>
+              </div>
+              <button class="btn btn-sm btn-soft" type="button" id="btn-hide-client-card">Hide</button>
+            </div>
+            ${hasAny ? `
+            <div class="item-list" style="margin-bottom:10px;">
+              ${cc.phone ? `<div class="item-row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                <div style="min-width:0;"><div class="item-meta">Phone</div><div class="item-title"><a href="${escapeHtml(telHref)}" style="color:var(--accent);text-decoration:none;">${escapeHtml(cc.phone)}</a></div></div>
+                <button class="btn btn-sm btn-soft" type="button" data-copy-cc="${escapeHtml(cc.phone)}" data-copy-cc-label="Phone copied">Copy Phone</button>
+              </div>` : ''}
+              ${cc.email ? `<div class="item-row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                <div style="min-width:0;"><div class="item-meta">Email</div><div class="item-title" style="word-break:break-all;"><a href="${escapeHtml(mailHref)}" style="color:var(--accent);text-decoration:none;">${escapeHtml(cc.email)}</a></div></div>
+                <button class="btn btn-sm btn-soft" type="button" data-copy-cc="${escapeHtml(cc.email)}" data-copy-cc-label="Email copied">Copy Email</button>
+              </div>` : ''}
+              ${cc.emergencyContact ? `<div class="item-row"><div style="min-width:0;"><div class="item-meta">Emergency / After-Hours</div><div class="item-title">${escapeHtml(cc.emergencyContact)}</div></div></div>` : ''}
+              ${cc.clientNote ? `<div class="item-row"><div style="min-width:0;"><div class="item-meta">Note</div><div style="font-size:0.88rem;color:var(--text-secondary);">${escapeHtml(cc.clientNote)}</div></div></div>` : ''}
+            </div>` : `<div class="empty-state" style="margin-bottom:10px;">Add your travel agent or emergency support info for easy access on the go.</div>`}
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <button class="btn btn-sm btn-soft" type="button" id="btn-edit-client-card">${hasAny ? 'Edit Contact' : '+ Add Contact Info'}</button>
+            </div>
+          </div>`;
+          })() : ''}
+
           ${showDetails ? `<div class="disclosure ${openPanels.ports ? 'open' : ''}" id="disc-ports">
             <button class="disclosure-trigger" type="button" data-toggle-panel="ports">
               <div>
@@ -3623,6 +4075,20 @@
                       <div style="font-size:0.78rem;color:var(--text-muted);">Show or hide parking garages, Ubers &amp; shuttles without losing saved details.</div>
                     </div>
                     <input id="opt-extra-ground" type="checkbox" ${c.includeGround ? 'checked' : ''}>
+                  </label>
+                  <label class="extras-toggle-row" for="opt-extra-final-payment">
+                    <div>
+                      <div style="font-weight:700;font-size:0.9rem;display:flex;align-items:center;gap:6px;">${getFinalPaymentIconSvg(14)}<span>Final Payment Due Countdown</span></div>
+                      <div style="font-size:0.78rem;color:var(--text-muted);">Show a due-date countdown with one-tap calendar reminder.</div>
+                    </div>
+                    <input id="opt-extra-final-payment" type="checkbox" ${c.includeFinalPayment ? 'checked' : ''}>
+                  </label>
+                  <label class="extras-toggle-row" for="opt-extra-client-card">
+                    <div>
+                      <div style="font-weight:700;font-size:0.9rem;display:flex;align-items:center;gap:6px;">${getClientCardIconSvg(14)}<span>Travel Agent / Support Card</span></div>
+                      <div style="font-size:0.78rem;color:var(--text-muted);">Show agency phone, email, and emergency contact on Home.</div>
+                    </div>
+                    <input id="opt-extra-client-card" type="checkbox" ${c.includeClientCard ? 'checked' : ''}>
                   </label>
                 </div>
               ` : ''}
@@ -3779,6 +4245,47 @@
           saveState();
           renderHome();
           showToast(c.includeHotel ? 'Hotel Booking shown' : 'Hotel Booking hidden');
+        });
+        const optFP = document.getElementById('opt-extra-final-payment');
+        if (optFP) optFP.addEventListener('change', e => {
+          c.includeFinalPayment = Boolean(e.target.checked);
+          saveState();
+          renderHome();
+          showToast(c.includeFinalPayment ? 'Final Payment Due shown' : 'Final Payment Due hidden');
+        });
+        const hideFPBtn = document.getElementById('btn-hide-final-payment');
+        if (hideFPBtn) hideFPBtn.addEventListener('click', () => {
+          c.includeFinalPayment = false;
+          saveState();
+          renderHome();
+          showToast('Final Payment Due hidden (date kept)');
+        });
+        const editFPBtn = document.getElementById('btn-edit-final-payment');
+        if (editFPBtn) editFPBtn.addEventListener('click', openFinalPaymentModal);
+        const icsFPBtn = document.getElementById('btn-ics-final-payment');
+        if (icsFPBtn) icsFPBtn.addEventListener('click', () => {
+          const ics = buildSingleFinalPaymentICS(c);
+          if (!ics) { showToast('Set a due date first'); return; }
+          downloadICSFile(ics, `${slugifyFilename(c.name)}-final-payment-due.ics`, 'Calendar reminder downloaded');
+        });
+        const optCC = document.getElementById('opt-extra-client-card');
+        if (optCC) optCC.addEventListener('change', e => {
+          c.includeClientCard = Boolean(e.target.checked);
+          saveState();
+          renderHome();
+          showToast(c.includeClientCard ? 'Travel Agent card shown' : 'Travel Agent card hidden');
+        });
+        const hideCCBtn = document.getElementById('btn-hide-client-card');
+        if (hideCCBtn) hideCCBtn.addEventListener('click', () => {
+          c.includeClientCard = false;
+          saveState();
+          renderHome();
+          showToast('Travel Agent card hidden (info kept)');
+        });
+        const editCCBtn = document.getElementById('btn-edit-client-card');
+        if (editCCBtn) editCCBtn.addEventListener('click', openClientCardModal);
+        document.querySelectorAll('[data-copy-cc]').forEach(btn => {
+          btn.addEventListener('click', () => copyTextSafe(btn.dataset.copyCc, btn.dataset.copyCcLabel || 'Copied'));
         });
         const optGround = document.getElementById('opt-extra-ground');
         if (optGround) optGround.addEventListener('change', e => {
@@ -4373,7 +4880,22 @@
           : state.cruises.filter(c => getCruiseStatus(c) === tripStatusFilter);
 
         const el = document.getElementById('view-trips');
+        const showBackupNudge = shouldShowBackupNudge();
+        updateBackupNavAlert();
         el.innerHTML = `
+          ${showBackupNudge ? `
+          <div class="card card-tight" id="backup-nudge-banner" role="status" style="margin-bottom:12px;border-left:4px solid #dc2626;padding:12px 14px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <div style="min-width:0;flex:1 1 200px;">
+                <div style="font-weight:700;font-size:0.9rem;">${state.lastBackupAt ? 'Time for a quick backup' : 'Save a backup copy of your trips'}</div>
+                <div style="font-size:0.8rem;color:var(--text-muted);">${state.lastBackupAt ? `Last backed up ${escapeHtml(formatDisplayDate(String(state.lastBackupAt).slice(0, 10)))}. Keep a fresh .json copy safe.` : 'Your trips live only on this device. Export a quick .json backup for safekeeping.'}</div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="btn btn-sm btn-primary" type="button" id="btn-backup-nudge-export">Export Backup</button>
+                <button class="btn btn-sm btn-soft" type="button" id="btn-backup-nudge-later">Later</button>
+              </div>
+            </div>
+          </div>` : ''}
           <div class="section-head" style="margin-bottom:10px;">
             <div>
               <h2 class="section-title">All Trips</h2>
@@ -4498,6 +5020,10 @@
           state.activeCruiseId = b.dataset.selectCruise;
           saveState();
           switchTab('home');
+        updateBackupNavAlert();
+        updateDeadlineBell();
+        const bellBtn = document.getElementById('btn-deadlines-bell');
+        if (bellBtn) bellBtn.addEventListener('click', openDeadlinesModal);
         }));
         el.querySelectorAll('[data-share-link]').forEach(b => b.addEventListener('click', () => openShareLinkModal([b.dataset.shareLink])));
         el.querySelectorAll('[data-more-cruise]').forEach(b => b.addEventListener('click', () => openCruiseMoreSheet(b.dataset.moreCruise)));
@@ -4516,9 +5042,27 @@
           const payload = prepareExportPayload(buildSingleCruisePayload(c.id), includeFullCardsInExport);
           shareJson(payload, `trip-${slugify(c.name)}.json`, c.name);
         });
-        document.getElementById('btn-share-all').addEventListener('click', () => {
+        const nudgeExportBtn = document.getElementById('btn-backup-nudge-export');
+        if (nudgeExportBtn) nudgeExportBtn.addEventListener('click', () => {
+          markBackupCompleted();
           const payload = prepareExportPayload(state, includeFullCardsInExport);
           shareJson(payload, `trip-organizer-backup-${getLocalISODate()}.json`, 'Trip Organizer Backup');
+          renderTrips();
+          showToast('Backup exported');
+        });
+        const nudgeLaterBtn = document.getElementById('btn-backup-nudge-later');
+        if (nudgeLaterBtn) nudgeLaterBtn.addEventListener('click', () => {
+          state.backupNudgeSnoozedUntil = shiftLocalDate(getLocalISODate(), 7);
+          saveState();
+          updateBackupNavAlert();
+          renderTrips();
+          showToast('Backup reminder snoozed for 7 days');
+        });
+        document.getElementById('btn-share-all').addEventListener('click', () => {
+          markBackupCompleted();
+          const payload = prepareExportPayload(state, includeFullCardsInExport);
+          shareJson(payload, `trip-organizer-backup-${getLocalISODate()}.json`, 'Trip Organizer Backup');
+          renderTrips();
         });
         document.getElementById('btn-import-json').addEventListener('click', () => {
           document.getElementById('import-file-input').click();
@@ -4840,6 +5384,20 @@
               ${ACCENT_KEYS.map(k => `<button type="button" class="swatch-btn ${pickedAccent === k ? 'selected' : ''}" data-accent="${k}"><span class="cruise-dot" style="background:${ACCENT_THEMES[k].light}"></span>${ACCENT_THEMES[k].name}</button>`).join('')}
             </div>
           </div>
+          <label class="export-opt-row" id="cm-fp-toggle-wrap" for="cm-include-final-payment" style="margin-bottom:10px;">
+            <input id="cm-include-final-payment" type="checkbox" ${data.includeFinalPayment ? 'checked' : ''}>
+            <span>
+              <strong style="display:flex;align-items:center;gap:6px;font-size:0.9rem;">${getFinalPaymentIconSvg(15)}<span>Track a final payment deadline? (Show Countdown)</span></strong>
+              <span style="display:block;font-size:0.78rem;color:var(--text-muted);">Adds a calm countdown card with a one-tap calendar reminder on Home.</span>
+            </span>
+          </label>
+          <label class="export-opt-row" id="cm-cc-toggle-wrap" for="cm-include-client-card" style="margin-bottom:10px;">
+            <input id="cm-include-client-card" type="checkbox" ${data.includeClientCard ? 'checked' : ''}>
+            <span>
+              <strong style="display:flex;align-items:center;gap:6px;font-size:0.9rem;">${getClientCardIconSvg(15)}<span>Add travel agent / support info? (Show Client Card)</span></strong>
+              <span style="display:block;font-size:0.78rem;color:var(--text-muted);">Great for shared trip links — includes agency phone, email &amp; emergency contact.</span>
+            </span>
+          </label>
           <label class="export-opt-row" id="cm-ground-toggle-wrap" for="cm-include-ground" style="margin-bottom:10px;">
             <input id="cm-include-ground" type="checkbox" ${data.includeGround ? 'checked' : ''}>
             <span>
@@ -4872,6 +5430,8 @@
               <label class="hs-check" for="hs-flights"><input id="hs-flights" type="checkbox" ${hs.flights ? 'checked' : ''}><span>Flights Card</span></label>
               <label class="hs-check" id="hs-hotel-wrap" for="hs-hotel" style="${pickedType === 'land' ? 'display:none;' : ''}"><input id="hs-hotel" type="checkbox" ${hs.hotel ? 'checked' : ''}><span>Hotel Booking</span></label>
               <label class="hs-check" for="hs-ground"><input id="hs-ground" type="checkbox" ${hs.ground ? 'checked' : ''}><span>Ground &amp; Parking</span></label>
+              <label class="hs-check" for="hs-final-payment"><input id="hs-final-payment" type="checkbox" ${hs.finalPayment ? 'checked' : ''}><span>Final Payment Due</span></label>
+              <label class="hs-check" for="hs-client-card"><input id="hs-client-card" type="checkbox" ${hs.clientCard ? 'checked' : ''}><span>Travel Agent Card</span></label>
               <label class="hs-check" for="hs-details"><input id="hs-details" type="checkbox" ${hs.details ? 'checked' : ''}><span>Details &amp; Stops</span></label>
               <label class="hs-check" id="hs-extras-wrap" for="hs-extras" style="${pickedType === 'land' ? 'display:none;' : ''}"><input id="hs-extras" type="checkbox" ${hs.extras ? 'checked' : ''}><span>Optional Extras</span></label>
             </div>
@@ -4951,6 +5511,8 @@
               includeFlights: Boolean(document.getElementById('cm-include-flights').checked),
               includeHotel: pickedType === 'cruise' ? Boolean(document.getElementById('cm-include-hotel').checked) : false,
               includeGround: Boolean(document.getElementById('cm-include-ground').checked),
+              includeFinalPayment: Boolean(document.getElementById('cm-include-final-payment')?.checked),
+              includeClientCard: Boolean(document.getElementById('cm-include-client-card')?.checked),
               notes: document.getElementById('cm-notes').value.trim()
             });
           } else {
@@ -4984,6 +5546,10 @@
               hotels: [],
               includeGround: Boolean(document.getElementById('cm-include-ground').checked),
               groundItems: [],
+              includeFinalPayment: Boolean(document.getElementById('cm-include-final-payment')?.checked),
+              finalPaymentNote: '',
+              includeClientCard: Boolean(document.getElementById('cm-include-client-card')?.checked),
+              clientCard: defaultClientCard(),
               notes: document.getElementById('cm-notes').value.trim(),
               milestones: buildDefaultMilestones(sailDate, finalPaymentDate, pickedType)
             }, state.cruises.length);
@@ -5410,6 +5976,71 @@
           c.itinerary.sort((a, b) => a.dayNum - b.dayNum);
           openPanels.ports = true;
           saveState(); closeModal(); renderHome(); showToast('Stop saved');
+        });
+      }
+
+      function openFinalPaymentModal() {
+        const c = getActiveCruise();
+        openModal(`
+          <div class="modal-header">
+            <h3 class="modal-title" id="modal-title" style="display:flex;align-items:center;gap:7px;">${getFinalPaymentIconSvg(18)}<span>Final Payment Due</span></h3>
+            <button class="icon-circle-btn" type="button" id="m-close-x" aria-label="Close">&times;</button>
+          </div>
+          <div class="field">
+            <label for="fp-date">Final Payment Due Date</label>
+            <input id="fp-date" type="date" value="${escapeHtml(c.finalPaymentDate || '')}">
+          </div>
+          <div class="field">
+            <label for="fp-note">Short Note (optional)</label>
+            <input id="fp-note" type="text" value="${escapeHtml(c.finalPaymentNote || '')}" placeholder="e.g. Before 5 PM ET or Auto-pay scheduled">
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-soft" type="button" id="m-cancel">Cancel</button>
+            <button class="btn btn-primary" type="button" id="m-save">Save Deadline</button>
+          </div>
+        `);
+        document.getElementById('m-close-x').addEventListener('click', closeModal);
+        document.getElementById('m-cancel').addEventListener('click', closeModal);
+        document.getElementById('m-save').addEventListener('click', () => {
+          c.finalPaymentDate = document.getElementById('fp-date').value;
+          c.finalPaymentNote = document.getElementById('fp-note').value.trim();
+          c.includeFinalPayment = true;
+          saveState(); closeModal(); renderHome(); showToast('Final payment deadline saved');
+        });
+      }
+
+      function openClientCardModal() {
+        const c = getActiveCruise();
+        const cc = normalizeClientCard(c.clientCard);
+        openModal(`
+          <div class="modal-header">
+            <h3 class="modal-title" id="modal-title" style="display:flex;align-items:center;gap:7px;">${getClientCardIconSvg(18)}<span>Travel Agent / Support</span></h3>
+            <button class="icon-circle-btn" type="button" id="m-close-x" aria-label="Close">&times;</button>
+          </div>
+          <div class="field"><label for="cc-agent">Agency / Agent Name</label><input id="cc-agent" type="text" value="${escapeHtml(cc.agentName)}" placeholder="e.g. Sunny Days Travel"></div>
+          <div class="form-grid">
+            <div class="field"><label for="cc-phone">Phone</label><input id="cc-phone" type="tel" value="${escapeHtml(cc.phone)}" placeholder="e.g. (555) 123-4567"></div>
+            <div class="field"><label for="cc-email">Email</label><input id="cc-email" type="email" value="${escapeHtml(cc.email)}" placeholder="e.g. agent@agency.com"></div>
+          </div>
+          <div class="field"><label for="cc-emerg">Emergency / Support Contact</label><input id="cc-emerg" type="text" value="${escapeHtml(cc.emergencyContact)}" placeholder="e.g. 24/7 line: (800) 555-0199"></div>
+          <div class="field"><label for="cc-note">Short Client Note (optional)</label><input id="cc-note" type="text" value="${escapeHtml(cc.clientNote)}" placeholder="e.g. Text anytime before departure"></div>
+          <div class="modal-footer">
+            <button class="btn btn-soft" type="button" id="m-cancel">Cancel</button>
+            <button class="btn btn-primary" type="button" id="m-save">Save Contact</button>
+          </div>
+        `);
+        document.getElementById('m-close-x').addEventListener('click', closeModal);
+        document.getElementById('m-cancel').addEventListener('click', closeModal);
+        document.getElementById('m-save').addEventListener('click', () => {
+          c.clientCard = normalizeClientCard({
+            agentName: document.getElementById('cc-agent').value.trim(),
+            phone: document.getElementById('cc-phone').value.trim(),
+            email: document.getElementById('cc-email').value.trim(),
+            emergencyContact: document.getElementById('cc-emerg').value.trim(),
+            clientNote: document.getElementById('cc-note').value.trim()
+          });
+          c.includeClientCard = true;
+          saveState(); closeModal(); renderHome(); showToast('Travel agent card saved');
         });
       }
 
